@@ -1,0 +1,2776 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Hadir — Sistem Daftar Hadir & Dokumentasi Sosialisasi Insiden</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- QRCode.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- ExcelJS & FileSaver.js untuk Export Excel (.xlsx) dengan Gambar & Styling Template -->
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .font-official {
+            font-family: 'Times New Roman', Times, serif;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        #signature-pad {
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        /* Print Styles untuk Cetak Paket Berita Acara Lengkap Sesuai Template Resmi */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm 12mm 10mm 12mm;
+            }
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            body.printing-qr #print-area,
+            body.printing-qr #print-area * {
+                visibility: hidden !important;
+            }
+            body.printing-qr #qr-print-area,
+            body.printing-qr #qr-print-area * {
+                visibility: visible !important;
+            }
+            #qr-print-area {
+                display: none;
+            }
+            body.printing-qr #qr-print-area {
+                display: flex !important;
+                position: fixed;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                background: #ffffff !important;
+                align-items: center;
+                justify-content: center;
+                z-index: 9999;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .page-break-before {
+                page-break-before: always;
+                break-before: page;
+            }
+            .avoid-break {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            table.official-table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+                font-family: 'Times New Roman', Times, serif !important;
+            }
+            table.official-table th, table.official-table td {
+                border: 1px solid #000000 !important;
+                padding: 4px 6px !important;
+                color: #000000 !important;
+                font-size: 11px !important;
+            }
+            table.official-table th {
+                background-color: #f8fafc !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Navbar Utama -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo -->
+                <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('admin')">
+                    <img id="navbar-company-logo" src="" alt="Logo Inalum" class="h-9 w-auto object-contain bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-2xs">
+                    <div class="border-l border-slate-200 pl-3">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-lg tracking-tight text-slate-900">E-Hadir</span>
+                            <span class="hidden sm:inline-block text-[11px] font-semibold bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded-full border border-sky-200">HSE & Pelatihan</span>
+                        </div>
+                        <p class="hidden md:block text-[11px] text-slate-500">Sistem Daftar Hadir, Laporan Insiden & Dokumentasi</p>
+                    </div>
+                </div>
+
+                <!-- Right Controls -->
+                <div class="flex items-center gap-3">
+                    <span id="storage-badge" class="hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        Penyimpanan Aktif
+                    </span>
+                    <button id="btn-back-admin" onclick="switchView('admin')" class="hidden inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 px-3.5 py-2 rounded-xl transition">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        <span>Dashboard Admin</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- ========================================== -->
+        <!-- VIEW 1: DASHBOARD ADMIN                    -->
+        <!-- ========================================== -->
+        <section id="view-admin" class="space-y-8">
+            <!-- Banner Header -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-900">Dashboard Agenda & Sosialisasi</h1>
+                    <p class="text-sm text-slate-500 mt-1">Kelola daftar hadir pelatihan/meeting, unggah bukti laporan insiden, dan ekspor format Excel resmi perusahaan.</p>
+                </div>
+                <button onclick="openCreateAgendaModal()" class="inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-3 rounded-xl shadow-sm shadow-indigo-200 transition active:scale-95 shrink-0">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Buat Agenda Baru</span>
+                </button>
+            </div>
+
+            <!-- Statistik Ringkas -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-calendar-check"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Agenda</p>
+                        <p id="stat-total-agenda" class="text-2xl font-bold text-slate-900">0</p>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Peserta Tercatat</p>
+                        <p id="stat-total-attendees" class="text-2xl font-bold text-slate-900">0</p>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-folder-open"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Arsip Laporan & Foto</p>
+                        <p id="stat-total-docs" class="text-2xl font-bold text-slate-900">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Kategori & Daftar Agenda -->
+            <div class="space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-list-ul text-indigo-600"></i>
+                        <span>Daftar Agenda Meeting & Sosialisasi</span>
+                    </h2>
+                    <div class="flex flex-wrap gap-2" id="category-filters">
+                        <button onclick="setFilterCategory('ALL')" data-cat="ALL" class="filter-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">Semua</button>
+                        <button onclick="setFilterCategory('Sosialisasi Kejadian Insiden')" data-cat="Sosialisasi Kejadian Insiden" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition">Sosialisasi Insiden</button>
+                        <button onclick="setFilterCategory('Safety Briefing')" data-cat="Safety Briefing" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition">Safety Briefing</button>
+                        <button onclick="setFilterCategory('Pelatihan / Rapat Rutin')" data-cat="Pelatihan / Rapat Rutin" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition">Pelatihan / Rapat</button>
+                    </div>
+                </div>
+
+                <div id="agenda-list-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Agenda cards di-render via JS -->
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ========================================== -->
+        <!-- VIEW 2: DETAIL PAKET LAPORAN LENGKAP       -->
+        <!-- ========================================== -->
+        <section id="view-attendance-detail" class="hidden space-y-6">
+            <!-- Action Bar (Non-Print) -->
+            <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm no-print">
+                <button onclick="switchView('admin')" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900 px-3 py-2 rounded-xl hover:bg-slate-100 transition">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Kembali</span>
+                </button>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button id="btn-detail-qr" class="inline-flex items-center gap-2 text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-4 py-2.5 rounded-xl transition">
+                        <i class="fa-solid fa-qrcode"></i>
+                        <span>Barcode / QR Peserta</span>
+                    </button>
+                    <button id="btn-export-excel" onclick="exportToExcelTemplate()" class="inline-flex items-center gap-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 rounded-xl shadow-sm shadow-emerald-200 transition">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>Export Excel (.xlsx)</span>
+                    </button>
+                    <button onclick="window.print()" class="inline-flex items-center gap-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2.5 rounded-xl shadow-sm transition">
+                        <i class="fa-solid fa-print"></i>
+                        <span>Cetak / Simpan PDF</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- AREA PAKET LAPORAN LENGKAP (TAMPILAN TEMPLATE RESMI INALUM) -->
+            <div id="print-area" class="space-y-6">
+
+                <!-- SHEET 1 PREVIEW: DAFTAR HADIR FORMAT TEMPLATE RESMI -->
+                <div class="bg-white p-6 sm:p-10 rounded-2xl border border-slate-200 shadow-sm">
+                    
+                    <!-- Kop Logo Resmi & Kotak Header (Menyerupai C3:O4) -->
+                    <div class="border border-slate-800 p-3 flex flex-col items-center justify-center mb-3">
+                        <img id="report-company-logo" src="" alt="Logo Inalum" class="h-12 w-auto object-contain">
+                    </div>
+
+                    <!-- Judul Utama "DAFTAR HADIR" (Menyerupai B6:N8 Times New Roman 14pt Bold) -->
+                    <div class="text-center py-2 mb-4">
+                        <h2 class="font-official text-xl font-bold tracking-wide text-black uppercase">DAFTAR HADIR</h2>
+                        <span id="report-category-badge" class="no-print inline-block mt-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border bg-rose-50 text-rose-700 border-rose-200">
+                            Sosialisasi Kejadian Insiden
+                        </span>
+                    </div>
+
+                    <!-- Grid Info Header Kiri (B10:I14) & Kanan (K10:O14) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-5 font-official text-[13px] text-black">
+                        <!-- Kolom Kiri (Tanggal, Jam, Tempat, Nama Pelatihan) -->
+                        <div class="lg:col-span-7 space-y-1.5">
+                            <div class="grid grid-cols-12 items-center">
+                                <span class="col-span-4 font-normal">Tanggal</span>
+                                <span class="col-span-1 text-center">:</span>
+                                <div id="report-date" class="col-span-7 border border-slate-800 px-2.5 py-1 min-h-[28px] font-normal">-</div>
+                            </div>
+                            <div class="grid grid-cols-12 items-center">
+                                <span class="col-span-4 font-normal">Jam</span>
+                                <span class="col-span-1 text-center">:</span>
+                                <div id="report-time" class="col-span-7 border border-slate-800 px-2.5 py-1 min-h-[28px] font-normal">-</div>
+                            </div>
+                            <div class="grid grid-cols-12 items-center">
+                                <span class="col-span-4 font-normal">Tempat</span>
+                                <span class="col-span-1 text-center">:</span>
+                                <div id="report-location" class="col-span-7 border border-slate-800 px-2.5 py-1 min-h-[28px] font-normal">-</div>
+                            </div>
+                            <div class="grid grid-cols-12 items-stretch">
+                                <span class="col-span-4 pt-1 font-normal">Nama Pelatihan</span>
+                                <span class="col-span-1 pt-1 text-center">:</span>
+                                <div id="report-title" class="col-span-7 border border-slate-800 px-2.5 py-1 min-h-[46px] font-normal leading-snug">-</div>
+                            </div>
+                        </div>
+
+                        <!-- Kolom Kanan (Nama Instruktur 1, 2 & Lembaga) -->
+                        <div class="lg:col-span-5 space-y-1.5">
+                            <div class="font-normal pb-0.5">Nama Instruktur &nbsp;:</div>
+                            <div class="grid grid-cols-12 items-center">
+                                <span class="col-span-2 text-right pr-2">1.</span>
+                                <div id="report-instructor-1" class="col-span-10 border border-slate-800 px-2.5 py-1 min-h-[28px]">-</div>
+                            </div>
+                            <div class="grid grid-cols-12 items-center">
+                                <span class="col-span-2 text-right pr-2">2.</span>
+                                <div id="report-instructor-2" class="col-span-10 border border-slate-800 px-2.5 py-1 min-h-[28px]">-</div>
+                            </div>
+                            <div class="grid grid-cols-12 items-stretch pt-0.5">
+                                <div class="col-span-2"></div>
+                                <div class="col-span-10 border border-slate-800">
+                                    <div class="px-2.5 py-0.5 font-bold text-xs border-b border-slate-800 bg-slate-50">Lembaga:</div>
+                                    <div id="report-organizer" class="px-2.5 py-1 font-bold text-xs min-h-[26px]">-</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabel Daftar Hadir Persis Struktur Template (B16:O54) -->
+                    <div class="overflow-x-auto">
+                        <table class="official-table w-full text-left border-collapse font-official text-xs text-black">
+                            <thead>
+                                <tr class="bg-slate-50 text-black font-bold text-center">
+                                    <th rowspan="2" class="border border-slate-800 py-2 px-2 w-10">No</th>
+                                    <th rowspan="2" class="border border-slate-800 py-2 px-3">Nama</th>
+                                    <th rowspan="2" class="border border-slate-800 py-2 px-2.5 w-28">Name Code</th>
+                                    <th rowspan="2" class="border border-slate-800 py-2 px-2.5 w-32">Dept/Seksi</th>
+                                    <th rowspan="2" class="border border-slate-800 py-2 px-2.5 w-28">Posisi</th>
+                                    <th colspan="2" class="border border-slate-800 py-1.5 px-2">Tanggal &amp; Tanda Tangan</th>
+                                </tr>
+                                <tr class="bg-slate-50 text-black font-bold text-center text-[11px]">
+                                    <th class="border border-slate-800 py-1 px-2 w-28">Tanggal</th>
+                                    <th class="border border-slate-800 py-1 px-2 w-32">Tanda Tangan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attendees-table-body">
+                                <!-- Rows diisi JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-3 flex justify-between items-center text-xs text-slate-500 no-print">
+                        <span>Total Peserta Tercatat: <strong id="report-count" class="text-slate-900">0 Peserta</strong></span>
+                        <span>* Ekspor Excel (.xlsx) akan menyertakan 37 baris standar + gambar TTD digital.</span>
+                    </div>
+                </div>
+
+                <!-- SHEET 2 PREVIEW: LAMPIRAN DOKUMEN LAPORAN KEJADIAN INSIDEN / MATERI -->
+                <div class="bg-white p-6 sm:p-10 rounded-2xl border border-slate-200 shadow-sm page-break-before avoid-break">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                                <i class="fa-solid fa-file-shield text-lg"></i>
+                            </div>
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-widest text-amber-700">Sheet 2 — Arsip Kejadian / Materi</span>
+                                <h3 class="text-lg font-bold text-slate-900">Bukti Laporan Kejadian Insiden / Materi Sosialisasi</h3>
+                            </div>
+                        </div>
+                        <!-- Tombol Upload / Ganti File Laporan oleh Admin -->
+                        <div class="no-print flex items-center gap-2">
+                            <label class="cursor-pointer inline-flex items-center gap-1.5 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3.5 py-2 rounded-xl transition">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                                <span id="btn-upload-report-label">Unggah / Ganti File Laporan</span>
+                                <input type="file" id="detail-report-file-input" accept=".pdf,image/*,.doc,.docx" class="hidden" onchange="handleDetailReportUpload(event)">
+                            </label>
+                            <button id="btn-remove-report-file" onclick="removeDetailReportFile()" class="hidden text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2.5 py-2 rounded-xl border border-rose-200 transition" title="Hapus Lampiran">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-4 bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700">
+                        <span class="font-bold text-slate-900">Ringkasan / Pokok Bahasan:</span>
+                        <p id="report-desc-detail" class="mt-1 text-slate-600 leading-relaxed">-</p>
+                    </div>
+
+                    <!-- Konten Pratinjau File Laporan -->
+                    <div id="report-attachment-box">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+
+                <!-- SHEET 3 PREVIEW: DOKUMENTASI & BUKTI FOTO MEETING / SOSIALISASI -->
+                <div class="bg-white p-6 sm:p-10 rounded-2xl border border-slate-200 shadow-sm page-break-before">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4 mb-6">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+                                <i class="fa-solid fa-camera-retro text-lg"></i>
+                            </div>
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-widest text-sky-700">Sheet 3 — Dokumentasi Visual</span>
+                                <h3 class="text-lg font-bold text-slate-900">Bukti Foto Pelaksanaan Meeting / Sosialisasi</h3>
+                            </div>
+                        </div>
+                        <div class="no-print">
+                            <button onclick="openAddPhotoModal()" class="inline-flex items-center gap-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl shadow-sm transition">
+                                <i class="fa-solid fa-camera"></i>
+                                <span>Tambah Bukti Foto</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Galeri Foto -->
+                    <div id="meeting-photos-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <!-- Foto dokumentasi di-render JS -->
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- ========================================== -->
+        <!-- VIEW 3: FORM ABSENSI PESERTA (PUBLIC VIEW) -->
+        <!-- ========================================== -->
+        <section id="view-participant" class="hidden max-w-2xl mx-auto">
+            <!-- Banner Info Agenda -->
+            <div class="bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-900 text-white p-6 sm:p-8 rounded-t-3xl shadow-lg">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div class="bg-white px-3 py-1.5 rounded-xl inline-flex items-center">
+                        <img id="participant-company-logo" src="" alt="Logo Inalum" class="h-7 w-auto object-contain">
+                    </div>
+                    <span id="form-agenda-category" class="inline-flex items-center bg-amber-400/20 border border-amber-300/40 text-amber-200 px-3 py-1 rounded-full text-xs font-semibold">
+                        Kategori
+                    </span>
+                </div>
+                <h1 id="form-agenda-title" class="text-2xl sm:text-3xl font-bold leading-tight">Memuat Agenda...</h1>
+                <p id="form-agenda-desc" class="text-indigo-200 text-sm mt-2"></p>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6 pt-5 border-t border-white/15 text-sm">
+                    <div class="flex items-center gap-2.5">
+                        <i class="fa-regular fa-calendar text-sky-300"></i>
+                        <span id="form-agenda-datetime">-</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <i class="fa-solid fa-location-dot text-sky-300"></i>
+                        <span id="form-agenda-location">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Box Materi / Laporan Insiden untuk Peserta (Jika Admin mengizinkan) -->
+            <div id="participant-material-banner" class="hidden bg-amber-50 border-x border-b border-amber-200 p-4 sm:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+                        <i class="fa-solid fa-file-lines"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-amber-900">Dokumen Laporan Insiden / Materi Sosialisasi Tersedia</p>
+                        <p id="participant-material-name" class="text-xs text-amber-700 mt-0.5 line-clamp-1">Nama_File.pdf</p>
+                    </div>
+                </div>
+                <button type="button" onclick="previewParticipantMaterial()" class="shrink-0 inline-flex items-center justify-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-xs transition">
+                    <i class="fa-solid fa-eye"></i>
+                    <span>Lihat / Unduh Laporan</span>
+                </button>
+            </div>
+
+            <!-- Form Card (Kolom sinkron 100% dengan Template Excel) -->
+            <div id="participant-form-card" class="bg-white p-6 sm:p-8 rounded-b-3xl border-x border-b border-slate-200 shadow-sm">
+                <form id="attendance-form" onsubmit="handleParticipantSubmit(event)" class="space-y-5">
+                    <input type="hidden" id="form-agenda-id">
+
+                    <!-- Nama -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Nama <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                <i class="fa-regular fa-user"></i>
+                            </span>
+                            <input type="text" id="input-name" required placeholder="Contoh: Budi Santoso"
+                                class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                        </div>
+                    </div>
+
+                    <!-- Name Code (Kode Nama / Badge / Instansi) -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Name Code <span class="text-slate-400 font-normal text-xs">(Kode Nama / ID / Instansi)</span> <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                <i class="fa-solid fa-hashtag"></i>
+                            </span>
+                            <input type="text" id="input-namecode" required placeholder="Contoh: BSN / INL-2041 / PT Mitra"
+                                class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                        </div>
+                    </div>
+
+                    <!-- Grid: Dept/Seksi & Posisi -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Dept/Seksi <span class="text-rose-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                    <i class="fa-solid fa-sitemap"></i>
+                                </span>
+                                <input type="text" id="input-department" required placeholder="Contoh: HSE / Smelting / GTC"
+                                    class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Posisi <span class="text-rose-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                    <i class="fa-solid fa-id-badge"></i>
+                                </span>
+                                <input type="text" id="input-position" required placeholder="Contoh: Supervisor / Operator"
+                                    class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tanggal & Kolom Tanda Tangan Digital -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-sm font-semibold text-slate-700">
+                                Tanggal &amp; Tanda Tangan <span class="text-rose-500">*</span>
+                            </label>
+                            <button type="button" onclick="clearSignature()" class="text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+                                <i class="fa-solid fa-eraser"></i>
+                                <span>Hapus / Ulangi</span>
+                            </button>
+                        </div>
+                        <div class="text-xs text-slate-500 mb-2 flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+                            <i class="fa-regular fa-clock text-indigo-600"></i>
+                            <span>Tanggal absen otomatis tercatat: <strong id="live-participant-date" class="text-slate-800">-</strong></span>
+                        </div>
+                        <div class="relative border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50 overflow-hidden hover:border-indigo-400 transition">
+                            <canvas id="signature-pad" class="w-full h-48 block"></canvas>
+                            <div id="signature-placeholder" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-slate-400">
+                                <i class="fa-solid fa-pen-nib text-2xl mb-1 opacity-50"></i>
+                                <span class="text-xs">Goreskan tanda tangan Anda di area ini</span>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1.5">Mendukung layar sentuh (HP/Tablet) maupun mouse.</p>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="pt-2">
+                        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 px-6 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2 text-base active:scale-[0.99]">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>Kirim Daftar Hadir</span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Halaman Konfirmasi Sukses -->
+                <div id="participant-success-state" class="hidden text-center py-8 space-y-4">
+                    <div class="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-4xl shadow-inner">
+                        <i class="fa-solid fa-check"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-slate-900">Terima Kasih, Kehadiran Tercatat!</h2>
+                    <p class="text-sm text-slate-600 max-w-md mx-auto">
+                        Data kehadiran dan tanda tangan digital Anda telah terekam ke dalam format Daftar Hadir Resmi.
+                    </p>
+                    <div class="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+                        <button onclick="resetParticipantForm()" class="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition">
+                            Isi untuk Peserta Lain
+                        </button>
+                        <button onclick="openCurrentDetailFromParticipant()" class="w-full sm:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm transition">
+                            Lihat Hasil di Rekap Admin
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MODAL 1: BUAT AGENDA & UPLOAD LAPORAN      -->
+    <!-- ========================================== -->
+    <div id="modal-create-agenda" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 my-8">
+            <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+                <div>
+                    <h3 class="text-xl font-bold text-slate-900">Buat Agenda Pelatihan / Meeting</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Isi detail sesuai format template Daftar Hadir resmi & lampirkan laporan insiden bila perlu.</p>
+                </div>
+                <button onclick="closeModal('modal-create-agenda')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleCreateAgenda(event)" class="space-y-4 mt-5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Nama Pelatihan / Agenda Meeting <span class="text-rose-500">*</span></label>
+                        <input type="text" id="new-agenda-title" required placeholder="Contoh: Sosialisasi Kejadian Insiden Area Smelting"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Jenis Agenda <span class="text-rose-500">*</span></label>
+                        <select id="new-agenda-category" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                            <option value="Sosialisasi Kejadian Insiden">Sosialisasi Kejadian Insiden</option>
+                            <option value="Safety Briefing">Safety Briefing</option>
+                            <option value="Pelatihan / Rapat Rutin">Pelatihan / Rapat Rutin</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Tanggal <span class="text-rose-500">*</span></label>
+                        <input type="date" id="new-agenda-date" required
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Jam <span class="text-rose-500">*</span></label>
+                        <input type="text" id="new-agenda-time" required value="09.00 - 11.00 WIB" placeholder="Contoh: 09.00 - 11.00 WIB"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Tempat <span class="text-rose-500">*</span></label>
+                        <input type="text" id="new-agenda-location" required value="Ruang Meeting GTC" placeholder="Contoh: Ruang Meeting GTC"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Nama Instruktur 1 <span class="text-rose-500">*</span></label>
+                        <input type="text" id="new-agenda-instructor-1" required placeholder="Contoh: Ir. Hendra Kusuma"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Nama Instruktur 2 <span class="text-slate-400 font-normal text-xs">(Opsional)</span></label>
+                        <input type="text" id="new-agenda-instructor-2" placeholder="Contoh: Rina Marlina, S.K.M."
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1">Lembaga / Penyelenggara <span class="text-rose-500">*</span></label>
+                        <input type="text" id="new-agenda-organizer" required value="PT Indonesia Asahan Aluminium" placeholder="Contoh: HSE / GTC Inalum"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Deskripsi / Ringkasan Kejadian Insiden</label>
+                    <textarea id="new-agenda-desc" rows="2" placeholder="Ringkasan kejadian insiden atau materi sosialisasi yang dibahas..."
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                </div>
+
+                <!-- OPSI LAMPIRAN FILE LAPORAN INSIDEN / MATERI (OPSIONAL) -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                        <input type="checkbox" id="toggle-attach-report" onchange="toggleReportUploadBox()" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                        <span class="text-sm font-semibold text-slate-800">Lampirkan Bukti Laporan Kejadian Insiden / Materi (Opsional)</span>
+                    </label>
+
+                    <div id="create-report-upload-box" class="hidden space-y-3 pt-2 border-t border-slate-200">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1.5">Pilih File Laporan (PDF, JPG, PNG, atau Dokumen)</label>
+                            <input type="file" id="new-agenda-report-file" accept=".pdf,image/*,.doc,.docx" onchange="handleCreateFileSelect(event)"
+                                class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
+                            <p id="create-file-status" class="text-[11px] text-slate-500 mt-1">Gambar laporan akan ikut disisipkan otomatis ke Sheet 2 file Excel.</p>
+                        </div>
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="new-agenda-share-to-participant" checked class="w-4 h-4 text-indigo-600 rounded border-slate-300">
+                            <span class="text-xs text-slate-700 font-medium">Tampilkan &amp; izinkan peserta mengunduh file ini di form absensi</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="pt-3 flex justify-end gap-3">
+                    <button type="button" onclick="closeModal('modal-create-agenda')" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+                        Simpan &amp; Buat Barcode
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 2: QR CODE & LINK PESERTA            -->
+    <!-- ========================================== -->
+    <div id="modal-qr" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 text-center">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-100">
+                <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">Bagikan ke Peserta</span>
+                <button onclick="closeModal('modal-qr')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <h3 id="qr-modal-title" class="text-lg font-bold text-slate-900 mt-4 line-clamp-2">Judul Meeting</h3>
+            <p class="text-xs text-slate-500 mt-1">Pindai Barcode / QR Code di bawah ini atau salin tautan untuk dibagikan kepada peserta.</p>
+
+            <!-- Container QR Code -->
+            <div class="my-5 flex flex-col items-center">
+                <div class="p-4 bg-white border-2 border-slate-200 rounded-2xl shadow-sm inline-block">
+                    <div id="qrcode-canvas"></div>
+                </div>
+                <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    <button onclick="downloadQRCode()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 px-3 py-1.5 rounded-lg transition">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Unduh Gambar QR (PNG)</span>
+                    </button>
+                    <button onclick="printQRCode()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-lg transition">
+                        <i class="fa-solid fa-print"></i>
+                        <span>Cetak Barcode</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Copy Link Box -->
+            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 flex items-center gap-2 mb-3">
+                <input type="text" id="qr-share-link" readonly class="bg-transparent text-xs text-slate-600 w-full outline-none px-1 font-mono">
+                <button onclick="copyShareLink()" class="shrink-0 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-xs transition flex items-center gap-1.5">
+                    <i class="fa-regular fa-copy"></i>
+                    <span>Salin</span>
+                </button>
+            </div>
+
+            <div class="mb-4 flex items-center justify-between gap-2 text-[11px] text-slate-500 px-1">
+                <button type="button" onclick="openShareLinkInNewTab()" class="font-semibold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    <span>Buka Link di Tab Baru</span>
+                </button>
+                <span id="qr-link-status-label" class="text-emerald-700 font-medium">Siap digunakan</span>
+            </div>
+
+            <div id="qr-env-warning" class="hidden mb-4 text-left bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-2.5 text-[11px] leading-relaxed">
+                <i class="fa-solid fa-circle-info mr-1 text-amber-600"></i>
+                <span id="qr-env-warning-text">Tautan saat ini memakai alamat lokal/preview (bukan URL publik internet). Jika di-scan dari HP di luar jaringan/perangkat ini, HP tidak dapat mengakses alamat lokal—untuk penggunaan lintas HP/peserta, unggah file HTML ke hosting web (misalnya GitHub Pages, Netlify, Vercel, atau server internal) lalu buka dari alamat <strong>http(s)://</strong> tersebut.</span>
+            </div>
+
+            <!-- Simulasi Buka Form Peserta -->
+            <button id="btn-simulate-participant" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2 text-sm">
+                <i class="fa-solid fa-mobile-screen-button"></i>
+                <span>Simulasi Buka Form Peserta</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- AREA CETAK KHUSUS BARCODE / QR PESERTA     -->
+    <!-- ========================================== -->
+    <div id="qr-print-area" class="hidden">
+        <div class="w-full max-w-lg mx-auto border-2 border-slate-900 rounded-3xl p-8 text-center bg-white text-slate-900">
+            <div class="flex justify-center pb-4 mb-5 border-b border-slate-200">
+                <img id="qr-print-company-logo" src="" alt="Logo Inalum" class="h-11 w-auto object-contain">
+            </div>
+            <p class="text-xs font-bold uppercase tracking-widest text-indigo-700 mb-1">Scan Barcode Untuk Absensi Meeting</p>
+            <h2 id="qr-print-title" class="text-xl font-bold text-slate-900 leading-snug">Judul Agenda</h2>
+            <p id="qr-print-meta" class="text-xs text-slate-600 mt-1.5">-</p>
+
+            <div class="my-6 inline-block p-4 bg-white border-2 border-slate-900 rounded-2xl">
+                <div id="qr-print-canvas"></div>
+            </div>
+
+            <p class="text-xs font-semibold text-slate-700">Arahkan kamera HP ke QR Code di atas untuk mengisi daftar hadir &amp; tanda tangan digital.</p>
+            <p id="qr-print-url" class="text-[10px] font-mono text-slate-500 mt-2 break-all">-</p>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 3: TAMBAH BUKTI FOTO MEETING         -->
+    <!-- ========================================== -->
+    <div id="modal-add-photo" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-100">
+                <h3 class="text-lg font-bold text-slate-900">Unggah Bukti Foto Meeting</h3>
+                <button onclick="closeModal('modal-add-photo')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleAddMeetingPhoto(event)" class="space-y-4 mt-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">Pilih Foto Dokumentasi <span class="text-rose-500">*</span></label>
+                    <input type="file" id="meeting-photo-input" accept="image/*" required onchange="previewNewMeetingPhoto(event)"
+                        class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
+                </div>
+
+                <div id="new-photo-preview-wrapper" class="hidden rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <img id="new-photo-preview-img" src="" alt="Preview Foto" class="w-full h-44 object-cover">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Keterangan Foto <span class="text-rose-500">*</span></label>
+                    <input type="text" id="meeting-photo-caption" required placeholder="Contoh: Pemaparan kronologi insiden di Ruang Meeting GTC"
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2.5">
+                    <button type="button" onclick="closeModal('modal-add-photo')" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+                        Simpan Foto
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 4: PREVIEW DOKUMEN / FOTO FULLSCREEN -->
+    <!-- ========================================== -->
+    <div id="modal-preview-file" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex justify-between items-center px-6 py-4 border-b border-slate-200">
+                <h3 id="preview-modal-filename" class="text-base font-bold text-slate-900 truncate pr-4">Pratinjau Dokumen</h3>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="preview-modal-download" href="#" download="dokumen" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl transition">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Unduh File</span>
+                    </a>
+                    <button onclick="closeModal('modal-preview-file')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="preview-modal-body" class="p-4 bg-slate-100 overflow-auto flex-grow flex items-center justify-center min-h-[350px]">
+                <!-- Konten PDF / Gambar -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 5: KONFIRMASI HAPUS                  -->
+    <!-- ========================================== -->
+    <div id="modal-confirm-delete" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center">
+            <div class="w-14 h-14 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto text-2xl mb-4">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">Hapus Agenda Ini?</h3>
+            <p class="text-sm text-slate-500 mt-1">Semua data peserta, laporan lampiran, dan foto dokumentasi akan ikut terhapus.</p>
+            <div class="flex gap-3 mt-6">
+                <button onclick="closeModal('modal-confirm-delete')" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                    Batal
+                </button>
+                <button id="btn-confirm-delete-yes" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">
+                    Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT & DATA LAYER (FIRESTORE/LOCAL)  -->
+    <!-- ========================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, getDocs, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // GENERATOR LOGO RESMI INALUM (VECTOR SVG CRISP & TRANSPARAN SESUAI GAMBAR afffr.png)
+        function buildInalumLogoDataUrl() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 155" width="600" height="155">
+                <!-- Ribbon Hijau (Belakang) -->
+                <path d="M 108 12 L 154 12 L 148 20 L 82 126 L 48 126 L 60 116 L 116 22 Z" fill="#95B928"/>
+                <!-- Ribbon Biru (Kiri) -->
+                <path d="M 55 24 Q 61 19 66 26 L 83 56 L 44 139 Q 41 144 33 144 L 8 144 Q 14 140 17 132 L 55 24 Z" fill="#0083C9"/>
+                <!-- Ribbon Merah (Depan) -->
+                <path d="M 60 21 Q 64 19 72 19 L 94 19 Q 100 19 104 26 L 146 132 Q 149 140 156 144 L 122 144 Q 114 144 111 137 L 64 26 Q 62 22 60 21 Z" fill="#E32227"/>
+                
+                <!-- Teks "Inalum" -->
+                <g fill="#0088CE">
+                    <!-- Huruf I -->
+                    <rect x="188" y="45" width="16" height="92"/>
+                    <!-- Huruf n -->
+                    <path d="M 222 68 L 236 68 L 236 77 C 242 70 249 66 259 66 C 274 66 282 76 282 93 L 282 137 L 267 137 L 267 95 C 267 84 262 79 253 79 C 244 79 237 85 237 97 L 237 137 L 222 137 Z"/>
+                    <!-- Huruf a -->
+                    <path d="M 337 128 C 331 135 323 139 314 139 C 300 139 292 130 292 118 C 292 103 305 96 329 95 L 336 95 L 336 91 C 336 82 331 78 320 78 C 312 78 306 80 300 84 L 295 73 C 303 68 312 66 322 66 C 341 66 351 75 351 93 L 351 137 L 337 137 Z M 336 105 L 329 105 C 313 106 307 110 307 118 C 307 124 311 128 318 128 C 328 128 336 121 336 111 Z"/>
+                    <!-- Huruf l -->
+                    <rect x="369" y="42" width="15" height="95"/>
+                    <!-- Huruf u -->
+                    <path d="M 402 68 L 417 68 L 417 110 C 417 121 422 126 431 126 C 440 126 447 120 447 108 L 447 68 L 462 68 L 462 137 L 448 137 L 448 128 C 442 135 435 139 425 139 C 410 139 402 129 402 112 Z"/>
+                    <!-- Huruf m -->
+                    <path d="M 480 68 L 494 68 L 494 77 C 499 70 506 66 515 66 C 525 66 532 70 536 78 C 542 70 550 66 560 66 C 574 66 582 76 582 93 L 582 137 L 567 137 L 567 95 C 567 84 562 79 554 79 C 545 79 539 85 539 97 L 539 137 L 524 137 L 524 95 C 524 84 519 79 511 79 C 502 79 495 85 495 97 L 495 137 L 480 137 Z"/>
+                </g>
+
+                <!-- Simbol Cincin Merah Kanan Atas (MIND ID Emblem) -->
+                <g transform="translate(558, 52)">
+                    <!-- Busur Kiri Tebal -->
+                    <path d="M 0 -30 A 30 30 0 0 0 0 30 L 0 21 A 21 21 0 0 1 0 -21 Z" fill="#E32227"/>
+                    <!-- Busur Kanan Luar Tipis -->
+                    <path d="M 3 -29 A 29 29 0 0 1 25 -14" fill="none" stroke="#E32227" stroke-width="3.2" stroke-linecap="round"/>
+                    <circle cx="28.5" cy="-6" r="1.8" fill="#E32227"/>
+                    <path d="M 29 2 A 29 29 0 0 1 21 20" fill="none" stroke="#E32227" stroke-width="3.2" stroke-linecap="round"/>
+                    <circle cx="14" cy="25.5" r="1.8" fill="#E32227"/>
+                    <path d="M 8 28 A 29 29 0 0 1 3 29" fill="none" stroke="#E32227" stroke-width="3.2" stroke-linecap="round"/>
+                    <!-- Busur Kanan Dalam -->
+                    <path d="M 3 -21.5 A 21.5 21.5 0 0 1 20 8" fill="none" stroke="#E32227" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="16.5" cy="14" r="1.6" fill="#E32227"/>
+                    <path d="M 11 18.5 A 21.5 21.5 0 0 1 3 21.5" fill="none" stroke="#E32227" stroke-width="3" stroke-linecap="round"/>
+                </g>
+            </svg>`;
+            const bytes = new TextEncoder().encode(svg);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return 'data:image/svg+xml;base64,' + btoa(bin);
+        }
+
+        window.COMPANY_LOGO_BASE64 = buildInalumLogoDataUrl();
+
+        window.appState = {
+            agendas: [],
+            attendees: [],
+            currentAgendaId: null,
+            filterCategory: 'ALL',
+            useFirebase: false,
+            db: null,
+            userId: null,
+            appId: typeof __app_id !== 'undefined' ? __app_id : 'ehadir-inalum-default'
+        };
+
+        // --- GENERATOR SVG DUMMY UNTUK DATA CONTOH ---
+        function utf8ToBase64(str) {
+            const bytes = new TextEncoder().encode(str);
+            let binString = '';
+            for (let i = 0; i < bytes.length; i++) {
+                binString += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binString);
+        }
+
+        function generateDummySignature(seed) {
+            const paths = {
+                1: "M 20 65 C 40 20, 60 20, 55 60 C 50 85, 90 30, 120 45 C 145 55, 130 75, 175 40 C 195 25, 220 55, 250 50",
+                2: "M 30 55 Q 65 15, 80 55 T 130 50 C 150 45, 165 75, 195 35 L 235 60"
+            };
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="90" viewBox="0 0 280 90"><path d="${paths[seed] || paths[1]}" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+            return 'data:image/svg+xml;base64,' + utf8ToBase64(svg);
+        }
+
+        function generateDummyIncidentSvg() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="440" viewBox="0 0 760 440">
+                <rect width="760" height="440" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                <rect x="0" y="0" width="760" height="60" fill="#1e293b"/>
+                <text x="30" y="37" fill="#ffffff" font-family="Arial, sans-serif" font-size="18" font-weight="bold">FLASH REPORT — INVESTIGASI KEJADIAN INSIDEN K3</text>
+                <rect x="30" y="80" width="700" height="75" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+                <text x="48" y="108" fill="#991b1b" font-family="Arial, sans-serif" font-size="13" font-weight="bold">RINGKASAN KEJADIAN (NEAR MISS / INSIDEN):</text>
+                <text x="48" y="132" fill="#7f1d1d" font-family="Arial, sans-serif" font-size="12">Terdapat potensi tumpahan pelumas pada jalur forklift Area Smelting Bay-2 saat pergantian shift.</text>
+                <rect x="30" y="175" width="335" height="230" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+                <text x="48" y="205" fill="#0f172a" font-family="Arial, sans-serif" font-size="13" font-weight="bold">AKAR PENYEBAB (ROOT CAUSE):</text>
+                <text x="48" y="232" fill="#334155" font-family="Arial, sans-serif" font-size="12">1. Seal selang hidrolik mengalami keausan.</text>
+                <text x="48" y="256" fill="#334155" font-family="Arial, sans-serif" font-size="12">2. Checklist P2H sebelum operasi belum optimal.</text>
+                <text x="48" y="280" fill="#334155" font-family="Arial, sans-serif" font-size="12">3. Belum terpasang drip tray di titik parkir unit.</text>
+                <rect x="395" y="175" width="335" height="230" rx="8" fill="#f0fdf4" stroke="#bbf7d0"/>
+                <text x="413" y="205" fill="#166534" font-family="Arial, sans-serif" font-size="13" font-weight="bold">TINDAKAN PERBAIKAN (CAPA):</text>
+                <text x="413" y="232" fill="#14532d" font-family="Arial, sans-serif" font-size="12">1. Penggantian seluruh selang hidrolik unit.</text>
+                <text x="413" y="256" fill="#14532d" font-family="Arial, sans-serif" font-size="12">2. Sosialisasi wajib P2H kepada seluruh operator.</text>
+                <text x="413" y="280" fill="#14532d" font-family="Arial, sans-serif" font-size="12">3. Penyediaan oil absorbent &amp; drip tray.</text>
+            </svg>`;
+            return 'data:image/svg+xml;base64,' + utf8ToBase64(svg);
+        }
+
+        function generateDummyMeetingPhotoSvg(title, subtitle) {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+                <defs>
+                    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#0f172a"/>
+                        <stop offset="100%" stop-color="#1e3a8a"/>
+                    </linearGradient>
+                </defs>
+                <rect width="640" height="360" fill="url(#bg)"/>
+                <rect x="40" y="40" width="560" height="280" rx="16" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.2)"/>
+                <circle cx="320" cy="145" r="36" fill="#38bdf8" opacity="0.25"/>
+                <text x="320" y="153" text-anchor="middle" fill="#7dd3fc" font-family="Arial, sans-serif" font-size="22" font-weight="bold">DOKUMENTASI</text>
+                <text x="320" y="210" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="18" font-weight="bold">${title}</text>
+                <text x="320" y="240" text-anchor="middle" fill="#cbd5e1" font-family="Arial, sans-serif" font-size="13">${subtitle}</text>
+            </svg>`;
+            return 'data:image/svg+xml;base64,' + utf8ToBase64(svg);
+        }
+
+        // --- DATA DEFAULT / CONTOH ---
+        function getDefaultSeedData() {
+            const todayStr = new Date().toISOString().split('T')[0];
+            const dateIndoShort = new Date().toLocaleDateString('id-ID', {
+                day: '2-digit', month: '2-digit', year: 'numeric'
+            });
+            const sampleId = 'agenda-sample-01';
+            return {
+                agendas: [
+                    {
+                        id: sampleId,
+                        category: 'Sosialisasi Kejadian Insiden',
+                        title: 'Sosialisasi Flash Report Insiden Hidrolik & Safety Briefing Area Smelting',
+                        date: todayStr,
+                        time: '09.00 - 11.00 WIB',
+                        location: 'Ruang Meeting GTC',
+                        instructor1: 'Ir. Hendra Kusuma (HSE Lead)',
+                        instructor2: 'Rina Marlina, S.K.M.',
+                        organizer: 'PT Indonesia Asahan Aluminium',
+                        description: 'Sosialisasi pembelajaran kejadian insiden (Lesson Learned) kebocoran selang hidrolik forklift serta penegakan disiplin pemeriksaan P2H.',
+                        reportAttachment: {
+                            name: 'Flash_Report_Insiden_Smelting_2026.svg',
+                            type: 'image/svg+xml',
+                            dataUrl: generateDummyIncidentSvg()
+                        },
+                        shareReportToParticipant: true,
+                        photos: [
+                            {
+                                id: 'photo-sample-1',
+                                caption: 'Pemaparan kronologi & akar penyebab insiden oleh Instruktur HSE di Ruang Meeting GTC',
+                                dataUrl: generateDummyMeetingPhotoSvg('Pemaparan Materi Sosialisasi Insiden', 'Ruang Meeting GTC — Sesi Pagi'),
+                                uploadedAt: `${dateIndoShort}, 09:20 WIB`
+                            }
+                        ],
+                        createdAt: Date.now()
+                    }
+                ],
+                attendees: [
+                    {
+                        id: 'att-sample-1',
+                        agendaId: sampleId,
+                        name: 'Ahmad Fauzi',
+                        nameCode: 'AFZ / INL-1042',
+                        department: 'Smelting Operation',
+                        position: 'Supervisor',
+                        attendanceDate: dateIndoShort,
+                        signature: generateDummySignature(1),
+                        timestamp: `${dateIndoShort}, 09:05 WIB`
+                    },
+                    {
+                        id: 'att-sample-2',
+                        agendaId: sampleId,
+                        name: 'Siti Rahmawati',
+                        nameCode: 'SRW / INL-2089',
+                        department: 'HSE & Compliance',
+                        position: 'Safety Officer',
+                        attendanceDate: dateIndoShort,
+                        signature: generateDummySignature(2),
+                        timestamp: `${dateIndoShort}, 09:08 WIB`
+                    }
+                ]
+            };
+        }
+
+        // --- LAPISAN PENYIMPANAN (FIREBASE FIRESTORE + LOCALSTORAGE FALLBACK) ---
+        const STORAGE_AGENDAS_KEY = 'ehadir_inalum_agendas_v2';
+        const STORAGE_ATTENDEES_KEY = 'ehadir_inalum_attendees_v2';
+        const STORAGE_SEEDED_KEY = 'ehadir_inalum_seeded_v2';
+
+        function updateStorageBadge(mode, detailText = '') {
+            const badge = document.getElementById('storage-badge');
+            if (!badge) return;
+            if (mode === 'cloud') {
+                badge.className = 'hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>${detailText || 'Database Cloud Aktif'}`;
+            } else if (mode === 'local') {
+                badge.className = 'hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>${detailText || 'Penyimpanan Lokal Aktif'}`;
+            } else {
+                badge.className = 'hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>${detailText || 'Penyimpanan Terbatas'}`;
+            }
+        }
+
+        function sanitizeDocumentForStorage(obj) {
+            return JSON.parse(JSON.stringify(obj, (_, val) => val === undefined ? null : val));
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const rawAgendas = localStorage.getItem(STORAGE_AGENDAS_KEY);
+                const rawAttendees = localStorage.getItem(STORAGE_ATTENDEES_KEY);
+                const alreadySeeded = localStorage.getItem(STORAGE_SEEDED_KEY) === 'true';
+
+                if (rawAgendas !== null) {
+                    window.appState.agendas = JSON.parse(rawAgendas) || [];
+                    window.appState.attendees = rawAttendees ? (JSON.parse(rawAttendees) || []) : [];
+                } else if (!alreadySeeded) {
+                    const seed = getDefaultSeedData();
+                    window.appState.agendas = seed.agendas;
+                    window.appState.attendees = seed.attendees;
+                    localStorage.setItem(STORAGE_SEEDED_KEY, 'true');
+                    saveToLocalStorage();
+                } else {
+                    window.appState.agendas = [];
+                    window.appState.attendees = [];
+                }
+            } catch (e) {
+                console.warn('LocalStorage fallback error:', e);
+                const seed = getDefaultSeedData();
+                window.appState.agendas = seed.agendas;
+                window.appState.attendees = seed.attendees;
+            }
+        }
+
+        function saveToLocalStorage() {
+            try {
+                const cleanAgendas = sanitizeDocumentForStorage(window.appState.agendas);
+                const cleanAttendees = sanitizeDocumentForStorage(window.appState.attendees);
+                localStorage.setItem(STORAGE_AGENDAS_KEY, JSON.stringify(cleanAgendas));
+                localStorage.setItem(STORAGE_ATTENDEES_KEY, JSON.stringify(cleanAttendees));
+                localStorage.setItem(STORAGE_SEEDED_KEY, 'true');
+                if (!window.appState.useFirebase) {
+                    updateStorageBadge('local', 'Penyimpanan Lokal Aktif');
+                }
+                return true;
+            } catch (e) {
+                console.warn('Gagal menyimpan ke LocalStorage (kemungkinan kuota penuh):', e);
+                updateStorageBadge('warning', 'Kuota Browser Penuh');
+                showToast('Ukuran foto/file terlalu besar untuk kuota browser. Coba kompres/kurangi ukuran file.', 'error');
+                return false;
+            }
+        }
+
+        window.saveAgendaData = async function(agenda) {
+            const cleanAgenda = sanitizeDocumentForStorage(agenda);
+            const idx = window.appState.agendas.findIndex(a => a.id === cleanAgenda.id);
+            if (idx >= 0) {
+                window.appState.agendas[idx] = cleanAgenda;
+            } else {
+                window.appState.agendas.unshift(cleanAgenda);
+            }
+            saveToLocalStorage();
+
+            if (window.appState.useFirebase && window.appState.db && window.appState.userId) {
+                try {
+                    const ref = doc(window.appState.db, 'artifacts', window.appState.appId, 'public', 'data', 'agendas', cleanAgenda.id);
+                    await setDoc(ref, cleanAgenda);
+                    updateStorageBadge('cloud', 'Database Cloud Tersinkron');
+                } catch (err) {
+                    console.error('Firestore saveAgenda error:', err);
+                    showToast('Tersimpan di perangkat; gagal sinkron ke cloud.', 'error');
+                }
+            }
+            renderDashboard();
+        };
+
+        window.deleteAgendaData = async function(agendaId) {
+            window.appState.agendas = window.appState.agendas.filter(a => a.id !== agendaId);
+            const relatedAtt = window.appState.attendees.filter(att => att.agendaId === agendaId);
+            window.appState.attendees = window.appState.attendees.filter(att => att.agendaId !== agendaId);
+            saveToLocalStorage();
+
+            if (window.appState.useFirebase && window.appState.db && window.appState.userId) {
+                try {
+                    await deleteDoc(doc(window.appState.db, 'artifacts', window.appState.appId, 'public', 'data', 'agendas', agendaId));
+                    for (const att of relatedAtt) {
+                        await deleteDoc(doc(window.appState.db, 'artifacts', window.appState.appId, 'public', 'data', 'attendees', att.id));
+                    }
+                    updateStorageBadge('cloud', 'Database Cloud Tersinkron');
+                } catch (err) {
+                    console.error('Firestore deleteAgenda error:', err);
+                }
+            }
+            renderDashboard();
+        };
+
+        window.saveAttendeeData = async function(attendee) {
+            const cleanAttendee = sanitizeDocumentForStorage(attendee);
+            window.appState.attendees.push(cleanAttendee);
+            saveToLocalStorage();
+
+            if (window.appState.useFirebase && window.appState.db && window.appState.userId) {
+                try {
+                    const ref = doc(window.appState.db, 'artifacts', window.appState.appId, 'public', 'data', 'attendees', cleanAttendee.id);
+                    await setDoc(ref, cleanAttendee);
+                    updateStorageBadge('cloud', 'Database Cloud Tersinkron');
+                } catch (err) {
+                    console.error('Firestore saveAttendee error:', err);
+                }
+            }
+            renderDashboard();
+        };
+
+        async function initAppData() {
+            ['navbar-company-logo', 'report-company-logo', 'participant-company-logo', 'qr-print-company-logo'].forEach(elId => {
+                const imgEl = document.getElementById(elId);
+                if (imgEl) imgEl.src = window.COMPANY_LOGO_BASE64;
+            });
+
+            loadFromLocalStorage();
+            updateStorageBadge('local', 'Penyimpanan Lokal Aktif');
+
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    const db = getFirestore(app);
+
+                    let cred;
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        cred = await signInAnonymously(auth);
+                    }
+
+                    window.appState.userId = cred?.user?.uid || auth.currentUser?.uid || null;
+                    window.appState.db = db;
+                    window.appState.useFirebase = Boolean(window.appState.userId);
+
+                    if (window.appState.userId) {
+                        updateStorageBadge('cloud', 'Database Cloud Aktif');
+                        const agendasCol = collection(db, 'artifacts', window.appState.appId, 'public', 'data', 'agendas');
+                        const attendeesCol = collection(db, 'artifacts', window.appState.appId, 'public', 'data', 'attendees');
+
+                        const snapAgendas = await getDocs(agendasCol);
+                        const alreadySeeded = localStorage.getItem(STORAGE_SEEDED_KEY) === 'true';
+                        if (snapAgendas.empty && !alreadySeeded && window.appState.agendas.length > 0) {
+                            for (const ag of window.appState.agendas) {
+                                await setDoc(doc(agendasCol, ag.id), sanitizeDocumentForStorage(ag));
+                            }
+                            for (const at of window.appState.attendees) {
+                                await setDoc(doc(attendeesCol, at.id), sanitizeDocumentForStorage(at));
+                            }
+                            localStorage.setItem(STORAGE_SEEDED_KEY, 'true');
+                        }
+
+                        onSnapshot(
+                            attendeesCol,
+                            (snapshot) => {
+                                const attList = [];
+                                snapshot.forEach(d => attList.push(d.data()));
+                                window.appState.attendees = attList;
+                                saveToLocalStorage();
+                                renderDashboard();
+                                if (window.appState.currentAgendaId && !document.getElementById('view-attendance-detail').classList.contains('hidden')) {
+                                    renderAttendanceDetail(window.appState.currentAgendaId);
+                                }
+                            },
+                            (err) => {
+                                console.warn('onSnapshot attendees error:', err);
+                            }
+                        );
+                    }
+                }
+            } catch (fbErr) {
+                console.warn('Firebase init skipped, using local storage:', fbErr);
+                updateStorageBadge('local', 'Penyimpanan Lokal Aktif');
+            }
+
+            const urlParams = new URLSearchParams(window.location.search);
+            let targetAgendaId = urlParams.get('agendaId');
+            let encodedPayload = urlParams.get('d');
+
+            if (!targetAgendaId && window.location.hash && window.location.hash.includes('agendaId=')) {
+                const hashQuery = window.location.hash.replace(/^#/, '');
+                const hashParams = new URLSearchParams(hashQuery);
+                targetAgendaId = hashParams.get('agendaId');
+                if (!encodedPayload) encodedPayload = hashParams.get('d');
+            }
+
+            if (targetAgendaId) {
+                hydrateAgendaFromUrlIfMissing(targetAgendaId, encodedPayload);
+                openParticipantForm(targetAgendaId);
+            } else {
+                renderDashboard();
+                switchView('admin');
+            }
+        }
+
+        window.addEventListener('hashchange', () => {
+            if (window.location.hash && window.location.hash.includes('agendaId=')) {
+                const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+                const hId = hashParams.get('agendaId');
+                const hPayload = hashParams.get('d');
+                if (hId) {
+                    hydrateAgendaFromUrlIfMissing(hId, hPayload);
+                    openParticipantForm(hId);
+                }
+            }
+        });
+
+        // --- 1. NAVIGASI VIEW ---
+        function switchView(viewName) {
+            const viewAdmin = document.getElementById('view-admin');
+            const viewDetail = document.getElementById('view-attendance-detail');
+            const viewParticipant = document.getElementById('view-participant');
+            const btnBackAdmin = document.getElementById('btn-back-admin');
+
+            viewAdmin.classList.add('hidden');
+            viewDetail.classList.add('hidden');
+            viewParticipant.classList.add('hidden');
+
+            if (viewName === 'admin') {
+                viewAdmin.classList.remove('hidden');
+                btnBackAdmin.classList.add('hidden');
+                renderDashboard();
+            } else if (viewName === 'detail') {
+                viewDetail.classList.remove('hidden');
+                btnBackAdmin.classList.remove('hidden');
+            } else if (viewName === 'participant') {
+                viewParticipant.classList.remove('hidden');
+                btnBackAdmin.classList.remove('hidden');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // --- 2. RENDER DASHBOARD ADMIN ---
+        function getCategoryBadgeStyle(category) {
+            if (category === 'Sosialisasi Kejadian Insiden') {
+                return 'bg-rose-50 text-rose-700 border-rose-200';
+            }
+            if (category === 'Safety Briefing') {
+                return 'bg-amber-50 text-amber-700 border-amber-200';
+            }
+            return 'bg-sky-50 text-sky-700 border-sky-200';
+        }
+
+        function setFilterCategory(cat) {
+            window.appState.filterCategory = cat;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.cat === cat) {
+                    btn.className = 'filter-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition';
+                } else {
+                    btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 transition';
+                }
+            });
+            renderDashboard();
+        }
+
+        function renderDashboard() {
+            const agendas = window.appState.agendas;
+            const attendees = window.appState.attendees;
+
+            document.getElementById('stat-total-agenda').textContent = agendas.length;
+            document.getElementById('stat-total-attendees').textContent = attendees.length;
+            const totalDocs = agendas.reduce((acc, ag) => {
+                return acc + (ag.reportAttachment ? 1 : 0) + (Array.isArray(ag.photos) ? ag.photos.length : 0);
+            }, 0);
+            document.getElementById('stat-total-docs').textContent = totalDocs;
+
+            const filtered = window.appState.filterCategory === 'ALL'
+                ? agendas
+                : agendas.filter(a => a.category === window.appState.filterCategory);
+
+            const container = document.getElementById('agenda-list-container');
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center">
+                        <div class="w-14 h-14 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto text-2xl mb-3">
+                            <i class="fa-regular fa-calendar-xmark"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-800">Belum Ada Agenda</h3>
+                        <p class="text-xs text-slate-500 mt-1 mb-4">Klik tombol "Buat Agenda Baru" untuk membuat daftar hadir meeting atau sosialisasi insiden.</p>
+                        <button onclick="openCreateAgendaModal()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Buat Agenda Sekarang</span>
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(ag => {
+                const count = attendees.filter(at => at.agendaId === ag.id).length;
+                const photoCount = Array.isArray(ag.photos) ? ag.photos.length : 0;
+                const timeStr = ag.time || (ag.timeEnd ? `${ag.timeStart} - ${ag.timeEnd} WIB` : '-');
+
+                return `
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between overflow-hidden">
+                    <div class="p-5 space-y-3.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${getCategoryBadgeStyle(ag.category)}">
+                                ${escapeHTML(ag.category || 'Pelatihan / Rapat Rutin')}
+                            </span>
+                            <button onclick="confirmDeleteAgenda('${ag.id}')" title="Hapus Agenda" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition">
+                                <i class="fa-regular fa-trash-can text-sm"></i>
+                            </button>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold text-base text-slate-900 line-clamp-2 leading-snug">${escapeHTML(ag.title)}</h3>
+                            <p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHTML(ag.description || 'Tidak ada deskripsi tambahan.')}</p>
+                        </div>
+
+                        <div class="space-y-1.5 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-regular fa-calendar text-indigo-500 w-4 text-center"></i>
+                                <span>${formatDateIndo(ag.date)} (${escapeHTML(timeStr)})</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-location-dot text-indigo-500 w-4 text-center"></i>
+                                <span class="truncate">${escapeHTML(ag.location || '-')}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-user-tie text-indigo-500 w-4 text-center"></i>
+                                <span class="truncate">${escapeHTML(ag.instructor1 || ag.organizer || '-')}</span>
+                            </div>
+                        </div>
+
+                        <!-- Indikator Kelengkapan Arsip -->
+                        <div class="flex flex-wrap gap-1.5 pt-1">
+                            <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">
+                                <i class="fa-solid fa-users text-[10px]"></i> ${count} Hadir
+                            </span>
+                            <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md ${ag.reportAttachment ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'}">
+                                <i class="fa-solid fa-file-shield text-[10px]"></i> ${ag.reportAttachment ? 'Laporan Ada' : 'Tanpa Laporan'}
+                            </span>
+                            <span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md ${photoCount > 0 ? 'bg-sky-50 text-sky-700' : 'bg-slate-100 text-slate-500'}">
+                                <i class="fa-solid fa-camera text-[10px]"></i> ${photoCount} Foto
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 px-5 py-3.5 border-t border-slate-200 grid grid-cols-2 gap-2.5">
+                        <button onclick="openQRModal('${ag.id}')" class="inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 py-2 px-3 rounded-xl transition">
+                            <i class="fa-solid fa-qrcode"></i>
+                            <span>Barcode QR</span>
+                        </button>
+                        <button onclick="openAttendanceDetail('${ag.id}')" class="inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-3 rounded-xl transition">
+                            <i class="fa-solid fa-folder-open"></i>
+                            <span>Paket Laporan</span>
+                        </button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // --- 3. PEMROSESAN FILE UPLOAD (KOMPRESI GAMBAR OTOMATIS) ---
+        let pendingCreateReportFile = null;
+        let pendingMeetingPhotoDataUrl = null;
+
+        function processUploadedFile(file) {
+            return new Promise((resolve) => {
+                if (!file) return resolve(null);
+
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const maxDim = 1200;
+                            let w = img.width;
+                            let h = img.height;
+                            if (w > maxDim || h > maxDim) {
+                                if (w > h) {
+                                    h = Math.round((h * maxDim) / w);
+                                    w = maxDim;
+                                } else {
+                                    w = Math.round((w * maxDim) / h);
+                                    h = maxDim;
+                                }
+                            }
+                            const c = document.createElement('canvas');
+                            c.width = w;
+                            c.height = h;
+                            const ctx2 = c.getContext('2d');
+                            ctx2.drawImage(img, 0, 0, w, h);
+                            const compressedUrl = c.toDataURL('image/jpeg', 0.82);
+                            resolve({
+                                name: file.name,
+                                type: 'image/jpeg',
+                                dataUrl: compressedUrl
+                            });
+                        };
+                        img.onerror = () => resolve({
+                            name: file.name,
+                            type: file.type,
+                            dataUrl: ev.target.result
+                        });
+                        img.src = ev.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    if (file.size > 2.5 * 1024 * 1024) {
+                        showToast('Ukuran file dokumen maksimal 2.5 MB agar tersimpan optimal.', 'error');
+                        return resolve(null);
+                    }
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        resolve({
+                            name: file.name,
+                            type: file.type || 'application/octet-stream',
+                            dataUrl: ev.target.result
+                        });
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        // --- 4. MODAL BUAT AGENDA & QR CODE ---
+        function openCreateAgendaModal() {
+            pendingCreateReportFile = null;
+            const formEl = document.querySelector('#modal-create-agenda form');
+            if (formEl) formEl.reset();
+            const todayStr = new Date().toISOString().split('T')[0];
+            const dateInput = document.getElementById('new-agenda-date');
+            if (dateInput) dateInput.value = todayStr;
+            const timeInput = document.getElementById('new-agenda-time');
+            if (timeInput) timeInput.value = '09.00 - 11.00 WIB';
+            const locInput = document.getElementById('new-agenda-location');
+            if (locInput) locInput.value = 'Ruang Meeting GTC';
+            const orgInput = document.getElementById('new-agenda-organizer');
+            if (orgInput) orgInput.value = 'PT Indonesia Asahan Aluminium';
+            const uploadBox = document.getElementById('create-report-upload-box');
+            if (uploadBox) uploadBox.classList.add('hidden');
+            const fileStatus = document.getElementById('create-file-status');
+            if (fileStatus) fileStatus.textContent = 'Gambar laporan akan ikut disisipkan otomatis ke Sheet 2 file Excel.';
+            document.getElementById('modal-create-agenda').classList.remove('hidden');
+        }
+
+        function toggleReportUploadBox() {
+            const checked = document.getElementById('toggle-attach-report').checked;
+            const box = document.getElementById('create-report-upload-box');
+            if (checked) {
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+                pendingCreateReportFile = null;
+                document.getElementById('new-agenda-report-file').value = '';
+                document.getElementById('create-file-status').textContent = 'Gambar laporan akan ikut disisipkan otomatis ke Sheet 2 file Excel.';
+            }
+        }
+
+        async function handleCreateFileSelect(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const processed = await processUploadedFile(file);
+            if (processed) {
+                pendingCreateReportFile = processed;
+                document.getElementById('create-file-status').textContent = `Terpilih: ${processed.name}`;
+            } else {
+                e.target.value = '';
+            }
+        }
+
+        async function handleCreateAgenda(e) {
+            e.preventDefault();
+            const attachChecked = document.getElementById('toggle-attach-report').checked;
+            const shareChecked = document.getElementById('new-agenda-share-to-participant').checked;
+
+            const newAgenda = {
+                id: 'agenda-' + Date.now(),
+                category: document.getElementById('new-agenda-category').value,
+                title: document.getElementById('new-agenda-title').value.trim(),
+                date: document.getElementById('new-agenda-date').value,
+                time: document.getElementById('new-agenda-time').value.trim(),
+                location: document.getElementById('new-agenda-location').value.trim(),
+                instructor1: document.getElementById('new-agenda-instructor-1').value.trim(),
+                instructor2: document.getElementById('new-agenda-instructor-2').value.trim(),
+                organizer: document.getElementById('new-agenda-organizer').value.trim(),
+                description: document.getElementById('new-agenda-desc').value.trim(),
+                reportAttachment: attachChecked ? pendingCreateReportFile : null,
+                shareReportToParticipant: attachChecked ? shareChecked : false,
+                photos: [],
+                createdAt: Date.now()
+            };
+
+            await window.saveAgendaData(newAgenda);
+            pendingCreateReportFile = null;
+            closeModal('modal-create-agenda');
+            showToast('Agenda baru berhasil dibuat!', 'success');
+            openQRModal(newAgenda.id);
+        }
+
+        function confirmDeleteAgenda(agendaId) {
+            const yesBtn = document.getElementById('btn-confirm-delete-yes');
+            yesBtn.onclick = async () => {
+                await window.deleteAgendaData(agendaId);
+                closeModal('modal-confirm-delete');
+                showToast('Agenda beserta datanya telah dihapus.', 'info');
+            };
+            document.getElementById('modal-confirm-delete').classList.remove('hidden');
+        }
+
+        function buildShareUrlForAgenda(agenda) {
+            const rawHref = window.location.href || '';
+            const cleanBase = rawHref.split('?')[0].split('#')[0];
+            const protocol = window.location.protocol || '';
+            const hostname = window.location.hostname || '';
+
+            const isPublicHttp =
+                (protocol === 'http:' || protocol === 'https:') &&
+                hostname &&
+                hostname !== 'localhost' &&
+                hostname !== '127.0.0.1' &&
+                !hostname.endsWith('.local');
+
+            const isLocalOrBlob =
+                !cleanBase ||
+                cleanBase.startsWith('blob:') ||
+                cleanBase.startsWith('file:') ||
+                !isPublicHttp;
+
+            let compactPayload = '';
+            try {
+                const liteAgenda = {
+                    id: agenda.id,
+                    category: agenda.category || 'Pelatihan / Rapat Rutin',
+                    title: agenda.title || '',
+                    date: agenda.date || '',
+                    time: agenda.time || '',
+                    location: agenda.location || '',
+                    instructor1: agenda.instructor1 || '',
+                    instructor2: agenda.instructor2 || '',
+                    organizer: agenda.organizer || '',
+                    description: (agenda.description || '').slice(0, 200)
+                };
+                const jsonStr = JSON.stringify(liteAgenda);
+                if (jsonStr.length <= 1200) {
+                    compactPayload = '&d=' + encodeURIComponent(utf8ToBase64(jsonStr));
+                }
+            } catch (e) {
+                compactPayload = '';
+            }
+
+            if (cleanBase && !cleanBase.startsWith('blob:') && protocol !== 'about:') {
+                return {
+                    url: `${cleanBase}?agendaId=${encodeURIComponent(agenda.id)}${compactPayload}`,
+                    isLocalOrBlob,
+                    isPublicHttp
+                };
+            }
+
+            const baseFallback = (window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('blob:'))
+                ? window.location.origin
+                : 'https://e-hadir.local';
+            return {
+                url: `${baseFallback}/?agendaId=${encodeURIComponent(agenda.id)}${compactPayload}`,
+                isLocalOrBlob: true,
+                isPublicHttp: false
+            };
+        }
+
+        function hydrateAgendaFromUrlIfMissing(targetAgendaId, encodedPayload) {
+            if (!targetAgendaId) return;
+            const exists = window.appState.agendas.some(a => a.id === targetAgendaId);
+            if (exists) return;
+
+            if (!encodedPayload) return;
+
+            try {
+                const bytes = Uint8Array.from(atob(decodeURIComponent(encodedPayload)), c => c.charCodeAt(0));
+                const parsed = JSON.parse(new TextDecoder().decode(bytes));
+                if (parsed && parsed.id === targetAgendaId && parsed.title) {
+                    const restoredAgenda = {
+                        id: parsed.id,
+                        category: parsed.category || 'Pelatihan / Rapat Rutin',
+                        title: parsed.title,
+                        date: parsed.date || new Date().toISOString().split('T')[0],
+                        time: parsed.time || '-',
+                        location: parsed.location || '-',
+                        instructor1: parsed.instructor1 || '-',
+                        instructor2: parsed.instructor2 || '',
+                        organizer: parsed.organizer || 'PT Indonesia Asahan Aluminium',
+                        description: parsed.description || '',
+                        reportAttachment: null,
+                        shareReportToParticipant: false,
+                        photos: [],
+                        createdAt: Date.now()
+                    };
+                    window.appState.agendas.unshift(restoredAgenda);
+                    saveToLocalStorage();
+                }
+            } catch (err) {
+                console.warn('Gagal membaca data agenda dari URL:', err);
+            }
+        }
+
+        function openQRModal(agendaId) {
+            const agenda = window.appState.agendas.find(a => a.id === agendaId);
+            if (!agenda) return;
+
+            document.getElementById('qr-modal-title').textContent = agenda.title;
+
+            const { url: shareUrl, isLocalOrBlob, isPublicHttp } = buildShareUrlForAgenda(agenda);
+            document.getElementById('qr-share-link').value = shareUrl;
+
+            const statusLabel = document.getElementById('qr-link-status-label');
+            if (statusLabel) {
+                statusLabel.textContent = isPublicHttp ? 'Link Publik (Bisa di-scan HP)' : 'Link Lokal / Preview';
+                statusLabel.className = isPublicHttp
+                    ? 'text-emerald-700 font-semibold'
+                    : 'text-amber-700 font-semibold';
+            }
+
+            const envWarn = document.getElementById('qr-env-warning');
+            if (envWarn) {
+                if (isLocalOrBlob) {
+                    envWarn.classList.remove('hidden');
+                } else {
+                    envWarn.classList.add('hidden');
+                }
+            }
+
+            const qrContainer = document.getElementById('qrcode-canvas');
+            qrContainer.innerHTML = '';
+            new QRCode(qrContainer, {
+                text: shareUrl,
+                width: 200,
+                height: 200,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            document.getElementById('btn-simulate-participant').onclick = () => {
+                closeModal('modal-qr');
+                openParticipantForm(agendaId);
+            };
+
+            const timeStr = agenda.time || (agenda.timeEnd ? `${agenda.timeStart} - ${agenda.timeEnd} WIB` : '-');
+            document.getElementById('qr-print-title').textContent = agenda.title;
+            document.getElementById('qr-print-meta').textContent = `${formatDateIndo(agenda.date)} • ${timeStr} • ${agenda.location || '-'}`;
+            document.getElementById('qr-print-url').textContent = shareUrl;
+            const printQrContainer = document.getElementById('qr-print-canvas');
+            printQrContainer.innerHTML = '';
+            new QRCode(printQrContainer, {
+                text: shareUrl,
+                width: 240,
+                height: 240,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            document.getElementById('modal-qr').classList.remove('hidden');
+        }
+
+        function openShareLinkInNewTab() {
+            const linkVal = document.getElementById('qr-share-link')?.value || '';
+            const currentAgendaTitle = document.getElementById('qr-modal-title')?.textContent || '';
+            const matchedAgenda = window.appState.agendas.find(a => a.title === currentAgendaTitle) || window.appState.agendas[0];
+
+            if (linkVal && (linkVal.startsWith('http://') || linkVal.startsWith('https://')) && !linkVal.includes('e-hadir.local')) {
+                window.open(linkVal, '_blank', 'noopener,noreferrer');
+            } else if (matchedAgenda) {
+                closeModal('modal-qr');
+                openParticipantForm(matchedAgenda.id);
+                showToast('Membuka form peserta secara langsung di tampilan saat ini.', 'info');
+            } else {
+                showToast('Tautan belum tersedia.', 'error');
+            }
+        }
+
+        function printQRCode() {
+            const printQrContainer = document.getElementById('qr-print-canvas');
+            if (!printQrContainer || !printQrContainer.innerHTML.trim()) {
+                showToast('Barcode QR belum siap dicetak.', 'error');
+                return;
+            }
+            document.body.classList.add('printing-qr');
+            const cleanupPrint = () => {
+                document.body.classList.remove('printing-qr');
+                window.removeEventListener('afterprint', cleanupPrint);
+            };
+            window.addEventListener('afterprint', cleanupPrint);
+            window.print();
+            setTimeout(cleanupPrint, 1200);
+        }
+
+        function downloadQRCode() {
+            const qrImg = document.querySelector('#qrcode-canvas img');
+            const qrCanvas = document.querySelector('#qrcode-canvas canvas');
+            let dataUrl = '';
+
+            if (qrCanvas) {
+                dataUrl = qrCanvas.toDataURL('image/png');
+            } else if (qrImg && qrImg.src) {
+                dataUrl = qrImg.src;
+            }
+
+            if (!dataUrl) {
+                showToast('Gambar QR belum siap.', 'error');
+                return;
+            }
+
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = 'QR_Daftar_Hadir_Meeting.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('Gambar Barcode QR berhasil diunduh!', 'success');
+        }
+
+        function copyShareLink() {
+            const copyInput = document.getElementById('qr-share-link');
+            copyInput.select();
+            copyInput.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('Tautan absensi berhasil disalin!', 'success');
+            } catch (err) {
+                showToast('Gagal menyalin tautan.', 'error');
+            }
+        }
+
+        // --- 5. DETAIL PAKET LAPORAN LENGKAP (SESUAI TEMPLATE RESMI INALUM) ---
+        function openAttendanceDetail(agendaId) {
+            window.appState.currentAgendaId = agendaId;
+            renderAttendanceDetail(agendaId);
+            switchView('detail');
+        }
+
+        function renderAttendanceDetail(agendaId) {
+            const agenda = window.appState.agendas.find(a => a.id === agendaId);
+            if (!agenda) return;
+
+            const list = window.appState.attendees.filter(a => a.agendaId === agendaId);
+            const timeStr = agenda.time || (agenda.timeEnd ? `${agenda.timeStart} - ${agenda.timeEnd} WIB` : '-');
+
+            const catBadge = document.getElementById('report-category-badge');
+            catBadge.textContent = agenda.category || 'Pelatihan / Rapat Rutin';
+            catBadge.className = `no-print inline-block mt-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${getCategoryBadgeStyle(agenda.category)}`;
+
+            document.getElementById('report-date').textContent = formatDateIndo(agenda.date);
+            document.getElementById('report-time').textContent = timeStr;
+            document.getElementById('report-location').textContent = agenda.location || '-';
+            document.getElementById('report-title').textContent = agenda.title || '-';
+            document.getElementById('report-instructor-1').textContent = agenda.instructor1 || agenda.organizer || '-';
+            document.getElementById('report-instructor-2').textContent = agenda.instructor2 || '-';
+            document.getElementById('report-organizer').textContent = agenda.organizer || '-';
+            document.getElementById('report-desc-detail').textContent = agenda.description || 'Tidak ada ringkasan tambahan.';
+            document.getElementById('report-count').textContent = `${list.length} Peserta`;
+
+            document.getElementById('btn-detail-qr').onclick = () => openQRModal(agendaId);
+
+            const attachmentBox = document.getElementById('report-attachment-box');
+            const btnRemoveReport = document.getElementById('btn-remove-report-file');
+            const btnUploadLabel = document.getElementById('btn-upload-report-label');
+
+            if (agenda.reportAttachment) {
+                const att = agenda.reportAttachment;
+                const isImage = att.type.startsWith('image/');
+                btnRemoveReport.classList.remove('hidden');
+                btnUploadLabel.textContent = 'Ganti File Laporan';
+
+                attachmentBox.innerHTML = `
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <i class="fa-solid ${isImage ? 'fa-file-image text-emerald-600' : 'fa-file-pdf text-rose-600'} text-xl"></i>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-900">${escapeHTML(att.name)}</p>
+                                    <p class="text-[11px] text-slate-500">Status Akses Peserta: ${agenda.shareReportToParticipant ? 'Dapat dilihat peserta' : 'Hanya arsip Admin'}</p>
+                                </div>
+                            </div>
+                            <div class="no-print flex items-center gap-2">
+                                <button onclick="toggleShareReportSetting('${agenda.id}')" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 transition">
+                                    ${agenda.shareReportToParticipant ? '<i class="fa-solid fa-eye text-emerald-600 mr-1"></i> Tampil di Form Peserta' : '<i class="fa-solid fa-eye-slash text-slate-400 mr-1"></i> Tersembunyi dari Peserta'}
+                                </button>
+                                <button onclick="openFilePreviewModal('${escapeHTML(att.name)}', '${att.type}', 'report')" class="text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 py-1.5 rounded-lg transition">
+                                    <i class="fa-solid fa-magnifying-glass-plus mr-1"></i> Buka / Unduh
+                                </button>
+                            </div>
+                        </div>
+                        ${isImage ? `
+                        <div class="pt-2 border-t border-slate-100">
+                            <img src="${att.dataUrl}" alt="Lampiran Laporan" class="max-h-72 w-auto mx-auto rounded-lg border border-slate-200 object-contain">
+                        </div>
+                        ` : `
+                        <div class="text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
+                            <i class="fa-solid fa-paperclip mr-1 text-slate-400"></i> Dokumen PDF/File terlampir resmi dalam arsip digital agenda ini.
+                        </div>
+                        `}
+                    </div>
+                `;
+            } else {
+                btnRemoveReport.classList.add('hidden');
+                btnUploadLabel.textContent = 'Unggah File Laporan';
+                attachmentBox.innerHTML = `
+                    <div class="text-xs text-slate-400 italic py-2">
+                        Belum ada dokumen laporan insiden atau materi yang dilampirkan pada agenda ini.
+                    </div>
+                `;
+            }
+
+            const tbody = document.getElementById('attendees-table-body');
+            if (list.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="border border-slate-800 py-8 text-center text-slate-500 text-xs">
+                            Belum ada peserta yang mengisi daftar hadir untuk agenda ini.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                tbody.innerHTML = list.map((item, idx) => {
+                    const attDate = item.attendanceDate || (item.timestamp ? item.timestamp.split(',')[0] : '-');
+                    const nameCodeVal = item.nameCode || item.institution || '-';
+                    return `
+                    <tr class="hover:bg-slate-50 transition avoid-break">
+                        <td class="border border-slate-800 py-2 px-2 text-center">${idx + 1}</td>
+                        <td class="border border-slate-800 py-2 px-3 font-normal">${escapeHTML(item.name)}</td>
+                        <td class="border border-slate-800 py-2 px-2.5 text-center">${escapeHTML(nameCodeVal)}</td>
+                        <td class="border border-slate-800 py-2 px-2.5 text-center">${escapeHTML(item.department)}</td>
+                        <td class="border border-slate-800 py-2 px-2.5 text-center">${escapeHTML(item.position)}</td>
+                        <td class="border border-slate-800 py-2 px-2 text-center text-[11px] whitespace-nowrap">${escapeHTML(attDate)}</td>
+                        <td class="border border-slate-800 py-1 px-2 text-center">
+                            <img src="${item.signature}" alt="TTD ${escapeHTML(item.name)}" class="h-10 w-24 object-contain mx-auto">
+                        </td>
+                    </tr>
+                `}).join('');
+            }
+
+            renderMeetingPhotos(agenda);
+        }
+
+        // --- 6A. MANAJEMEN LAMPIRAN LAPORAN & BUKTI FOTO MEETING ---
+        async function handleDetailReportUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const agendaId = window.appState.currentAgendaId;
+            const agenda = window.appState.agendas.find(a => a.id === agendaId);
+            if (!agenda) return;
+
+            showToast('Mengunggah & memproses file laporan...', 'info');
+            const processed = await processUploadedFile(file);
+            e.target.value = '';
+            if (!processed) return;
+
+            agenda.reportAttachment = processed;
+            if (agenda.shareReportToParticipant === undefined) {
+                agenda.shareReportToParticipant = true;
+            }
+            await window.saveAgendaData(agenda);
+            renderAttendanceDetail(agendaId);
+            showToast('File laporan berhasil disimpan ke paket agenda!', 'success');
+        }
+
+        async function removeDetailReportFile() {
+            const agendaId = window.appState.currentAgendaId;
+            const agenda = window.appState.agendas.find(a => a.id === agendaId);
+            if (!agenda) return;
+
+            agenda.reportAttachment = null;
+            await window.saveAgendaData(agenda);
+            renderAttendanceDetail(agendaId);
+            showToast('Lampiran laporan dihapus.', 'info');
+        }
+
+        async function toggleShareReportSetting(agendaId) {
+            const agenda = window.appState.agendas.find(a => a.id === agendaId);
+            if (!agenda) return;
+
+            agenda.shareReportToParticipant = !agenda.shareReportToParticipant;
+            await window.saveAgendaData(agenda);
+            renderAttendanceDetail(agendaId);
+            showToast(
+                agenda.shareReportToParticipant
+                    ? 'Dokumen laporan kini tampil di formulir absensi peserta.'
+                    : 'Dokumen laporan disembunyikan dari formulir peserta.',
+                'info'
+            );
+        }
+
+        function openAddPhotoModal() {
+            pendingMeetingPhotoDataUrl = null;
+            document.getElementById('meeting-photo-input').value = '';
+            document.getElementById('meeting-photo-caption').value = '';
+            document.getElementById('new-photo-preview-wrapper').classList.add('hidden');
+            document.getElementById('new-photo-preview-img').src = '';
+            document.getElementById('modal-add-photo').classList.remove('hidden');
+        }
+
+        async function previewNewMeetingPhoto(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const processed = await processUploadedFile(file);
+            if (processed) {
+                pendingMeetingPhotoDataUrl = processed.dataUrl;
+                document.getElementById('new-photo-preview-img').src = processed.dataUrl;
+                document.getElementById('new-photo-preview-wrapper').classList.remove('hidden');
+            }
+        }
+
+        async function handleAddMeetingPhoto(e) {
+            e.preventDefault();
+            const agendaId = window.appState.currentAgendaId;
+            const agenda = window.appState.agendas.find(a => a.id === agendaId);
+            if (!agenda) return;
+
+            if (!pendingMeetingPhotoDataUrl) {
+                showToast('Harap pilih foto dokumentasi terlebih dahulu.', 'error');
+                return;
+            }
+
+            const now = new Date();
+            const uploadedAt = now.toLocaleDateString('id-ID', {
+                day: '2-digit', month: '2-digit', year: 'numeric'
+            }) + ', ' + now.toLocaleTimeString('id-ID', {
+                hour: '2-digit', minute: '2-digit'
+            }) + ' WIB';
+
+            if (!Array.isArray(agenda.photos)) {
+                agenda.photos = [];
+            }
+
+            agenda.photos.push({
+                id: 'photo-' + Date.now(),
+                caption: document.getElementById('meeting-photo-caption').value.trim(),
+                dataUrl: pendingMeetingPhotoDataUrl,
+                uploadedAt
+            });
+
+            await window.saveAgendaData(agenda);
+            pendingMeetingPhotoDataUrl = null;
+            closeModal('modal-add-photo');
+            renderAttendanceDetail(agendaId);
+            showToast('Bukti foto dokumentasi berhasil ditambahkan!', 'success');
+        }
+
+        async function deleteMeetingPhoto(photoId) {
+            const agendaId = window.appState.currentAgendaId;
+            const agenda = window.appState.agendas.find(a => a.id === agendaId);
+            if (!agenda || !Array.isArray(agenda.photos)) return;
+
+            agenda.photos = agenda.photos.filter(p => p.id !== photoId);
+            await window.saveAgendaData(agenda);
+            renderAttendanceDetail(agendaId);
+            showToast('Bukti foto dihapus.', 'info');
+        }
+
+        function renderMeetingPhotos(agenda) {
+            const grid = document.getElementById('meeting-photos-grid');
+            const photos = agenda.photos || [];
+
+            if (photos.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center text-slate-400 text-xs">
+                        Belum ada bukti foto pelaksanaan meeting/sosialisasi. Klik <strong>Tambah Bukti Foto</strong> untuk mengunggah.
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = photos.map((photo, index) => `
+                <div class="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50 flex flex-col justify-between avoid-break">
+                    <div class="relative bg-slate-200 aspect-video overflow-hidden">
+                        <img src="${photo.dataUrl}" alt="${escapeHTML(photo.caption)}" class="w-full h-full object-cover cursor-pointer" onclick="openFilePreviewModal('Bukti_Foto_${index + 1}', 'image/jpeg', 'photo', '${photo.id}')">
+                        <button onclick="deleteMeetingPhoto('${photo.id}')" title="Hapus Foto" class="no-print absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 hover:bg-rose-600 text-slate-700 hover:text-white shadow-sm flex items-center justify-center text-xs transition">
+                            <i class="fa-regular fa-trash-can"></i>
+                        </button>
+                    </div>
+                    <div class="p-3.5 bg-white border-t border-slate-200">
+                        <p class="text-xs font-semibold text-slate-800">${index + 1}. ${escapeHTML(photo.caption)}</p>
+                        <p class="text-[11px] text-slate-400 mt-1"><i class="fa-regular fa-clock mr-1"></i>${escapeHTML(photo.uploadedAt || '-')}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openFilePreviewModal(filename, mimeType, sourceType, photoId = null) {
+            const agenda = window.appState.agendas.find(a => a.id === window.appState.currentAgendaId);
+            if (!agenda) return;
+
+            let fileObj = null;
+            if (sourceType === 'report' || sourceType === 'participant') {
+                fileObj = agenda.reportAttachment;
+            } else if (sourceType === 'photo' && photoId) {
+                const foundPhoto = (agenda.photos || []).find(p => p.id === photoId);
+                if (foundPhoto) {
+                    fileObj = {
+                        name: `${filename}.jpg`,
+                        type: 'image/jpeg',
+                        dataUrl: foundPhoto.dataUrl
+                    };
+                }
+            }
+
+            if (!fileObj || !fileObj.dataUrl) {
+                showToast('File tidak ditemukan.', 'error');
+                return;
+            }
+
+            document.getElementById('preview-modal-filename').textContent = fileObj.name || filename;
+            const dlBtn = document.getElementById('preview-modal-download');
+            dlBtn.href = fileObj.dataUrl;
+            dlBtn.download = fileObj.name || 'dokumen';
+
+            const bodyEl = document.getElementById('preview-modal-body');
+            if ((fileObj.type || '').startsWith('image/') || fileObj.dataUrl.startsWith('data:image/')) {
+                bodyEl.innerHTML = `<img src="${fileObj.dataUrl}" alt="${escapeHTML(fileObj.name)}" class="max-w-full max-h-[70vh] object-contain rounded-xl shadow-sm bg-white">`;
+            } else if (fileObj.type === 'application/pdf' || fileObj.dataUrl.startsWith('data:application/pdf')) {
+                bodyEl.innerHTML = `<iframe src="${fileObj.dataUrl}" class="w-full h-[70vh] rounded-xl border border-slate-300 bg-white"></iframe>`;
+            } else {
+                bodyEl.innerHTML = `
+                    <div class="text-center p-8 bg-white rounded-2xl border border-slate-200 max-w-md">
+                        <i class="fa-solid fa-file-lines text-4xl text-indigo-600 mb-3"></i>
+                        <p class="text-sm font-bold text-slate-900 mb-1">${escapeHTML(fileObj.name)}</p>
+                        <p class="text-xs text-slate-500 mb-4">Pratinjau langsung tidak tersedia untuk format file ini. Silakan klik tombol <strong>Unduh File</strong> di atas.</p>
+                    </div>
+                `;
+            }
+
+            document.getElementById('modal-preview-file').classList.remove('hidden');
+        }
+
+        // --- 6B. EXPORT EXCEL (.XLSX) PERSIS TEMPLATE RESMI (Daftar Hadir k.xlsx) ---
+        function dataUrlToPngBase64(dataUrl, width = 320, height = 130) {
+            return new Promise((resolve) => {
+                if (!dataUrl) return resolve(null);
+                const img = new Image();
+                img.crossOrigin = 'Anonymous';
+                img.onload = () => {
+                    const c = document.createElement('canvas');
+                    c.width = width;
+                    c.height = height;
+                    const context = c.getContext('2d');
+                    context.drawImage(img, 0, 0, width, height);
+                    resolve(c.toDataURL('image/png'));
+                };
+                img.onerror = () => resolve(null);
+                img.src = dataUrl;
+            });
+        }
+
+        async function exportToExcelTemplate() {
+            const agendaId = window.appState.currentAgendaId;
+            const agenda = window.appState.agendas.find(a => a.id === agendaId);
+            const list = window.appState.attendees.filter(a => a.agendaId === agendaId);
+
+            if (!agenda) {
+                showToast('Data agenda tidak ditemukan.', 'error');
+                return;
+            }
+
+            if (typeof ExcelJS === 'undefined') {
+                showToast('Library ExcelJS sedang dimuat, coba sesaat lagi.', 'error');
+                return;
+            }
+
+            const btnExport = document.getElementById('btn-export-excel');
+            const origHtml = btnExport.innerHTML;
+            btnExport.disabled = true;
+            btnExport.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Menyusun Excel...</span>`;
+
+            try {
+                const workbook = new ExcelJS.Workbook();
+                workbook.creator = 'E-Hadir System';
+                workbook.created = new Date();
+
+                const ws1 = workbook.addWorksheet('Daftar Hadir', {
+                    pageSetup: {
+                        paperSize: 9,
+                        orientation: 'portrait',
+                        fitToPage: true,
+                        fitToWidth: 1,
+                        fitToHeight: 1
+                    },
+                    views: [{ showGridLines: true }]
+                });
+
+                const colWidths = [9.14, 4.14, 10.29, 2.43, 10.14, 14.14, 12.57, 11.14, 8.29, 2.14, 2.0, 1.14, 6.57, 9.14, 3.86];
+                colWidths.forEach((w, i) => {
+                    ws1.getColumn(i + 1).width = w;
+                });
+
+                ws1.getRow(1).height = 14;
+                ws1.getRow(2).height = 15;
+                ws1.getRow(3).height = 24;
+                ws1.getRow(4).height = 24;
+                ws1.getRow(5).height = 12;
+                ws1.getRow(6).height = 16;
+                ws1.getRow(7).height = 18;
+                ws1.getRow(8).height = 16;
+                ws1.getRow(9).height = 10;
+                ws1.getRow(10).height = 21;
+                ws1.getRow(11).height = 21;
+                ws1.getRow(12).height = 21;
+                ws1.getRow(13).height = 20;
+                ws1.getRow(14).height = 20;
+                ws1.getRow(15).height = 10;
+                ws1.getRow(16).height = 18;
+                ws1.getRow(17).height = 18;
+
+                const thinBorder = {
+                    top: { style: 'thin', color: { argb: 'FF000000' } },
+                    left: { style: 'thin', color: { argb: 'FF000000' } },
+                    bottom: { style: 'thin', color: { argb: 'FF000000' } },
+                    right: { style: 'thin', color: { argb: 'FF000000' } }
+                };
+
+                function applyRangeBorder(ws, r1, c1, r2, c2) {
+                    for (let r = r1; r <= r2; r++) {
+                        for (let c = c1; c <= c2; c++) {
+                            ws.getCell(r, c).border = thinBorder;
+                        }
+                    }
+                }
+
+                ws1.mergeCells('C3:O4');
+                applyRangeBorder(ws1, 3, 3, 4, 15);
+
+                const logoPng = await dataUrlToPngBase64(window.COMPANY_LOGO_BASE64, 240, 62);
+                if (logoPng) {
+                    const logoId = workbook.addImage({
+                        base64: logoPng,
+                        extension: 'png'
+                    });
+                    ws1.addImage(logoId, {
+                        tl: { col: 5.2, row: 2.1 },
+                        ext: { width: 175, height: 46 }
+                    });
+                }
+
+                ws1.mergeCells('B6:N8');
+                const titleCell = ws1.getCell('B6');
+                titleCell.value = 'DAFTAR HADIR';
+                titleCell.font = { name: 'Times New Roman', size: 14, bold: true };
+                titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+                const baseFont = { name: 'Times New Roman', size: 11 };
+                const timeStr = agenda.time || (agenda.timeEnd ? `${agenda.timeStart} - ${agenda.timeEnd} WIB` : '-');
+
+                ws1.getCell('B10').value = 'Tanggal';
+                ws1.getCell('B10').font = baseFont;
+                ws1.getCell('D10').value = ':';
+                ws1.getCell('D10').font = baseFont;
+                ws1.mergeCells('E10:I10');
+                ws1.getCell('E10').value = formatDateIndo(agenda.date);
+                ws1.getCell('E10').font = baseFont;
+                ws1.getCell('E10').alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+                applyRangeBorder(ws1, 10, 5, 10, 9);
+
+                ws1.getCell('B11').value = 'Jam';
+                ws1.getCell('B11').font = baseFont;
+                ws1.getCell('D11').value = ':';
+                ws1.getCell('D11').font = baseFont;
+                ws1.mergeCells('E11:I11');
+                ws1.getCell('E11').value = timeStr;
+                ws1.getCell('E11').font = baseFont;
+                ws1.getCell('E11').alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+                applyRangeBorder(ws1, 11, 5, 11, 9);
+
+                ws1.getCell('B12').value = 'Tempat';
+                ws1.getCell('B12').font = baseFont;
+                ws1.getCell('D12').value = ':';
+                ws1.getCell('D12').font = baseFont;
+                ws1.mergeCells('E12:I12');
+                ws1.getCell('E12').value = agenda.location || '-';
+                ws1.getCell('E12').font = baseFont;
+                ws1.getCell('E12').alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+                applyRangeBorder(ws1, 12, 5, 12, 9);
+
+                ws1.getCell('B13').value = 'Nama Pelatihan';
+                ws1.getCell('B13').font = baseFont;
+                ws1.getCell('D13').value = ':';
+                ws1.getCell('D13').font = baseFont;
+                ws1.mergeCells('E13:I14');
+                ws1.getCell('E13').value = agenda.title || '-';
+                ws1.getCell('E13').font = baseFont;
+                ws1.getCell('E13').alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+                applyRangeBorder(ws1, 13, 5, 14, 9);
+
+                ws1.getCell('K10').value = 'Nama Instruktur  :';
+                ws1.getCell('K10').font = baseFont;
+
+                ws1.getCell('K11').value = '1.';
+                ws1.getCell('K11').font = baseFont;
+                ws1.getCell('K11').alignment = { horizontal: 'right', vertical: 'middle' };
+                ws1.mergeCells('M11:O11');
+                ws1.getCell('M11').value = agenda.instructor1 || agenda.organizer || '-';
+                ws1.getCell('M11').font = baseFont;
+                ws1.getCell('M11').alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+                applyRangeBorder(ws1, 11, 13, 11, 15);
+
+                ws1.getCell('K12').value = '2.';
+                ws1.getCell('K12').font = baseFont;
+                ws1.getCell('K12').alignment = { horizontal: 'right', vertical: 'middle' };
+                ws1.mergeCells('M12:O12');
+                ws1.getCell('M12').value = agenda.instructor2 || '-';
+                ws1.getCell('M12').font = baseFont;
+                ws1.getCell('M12').alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+                applyRangeBorder(ws1, 12, 13, 12, 15);
+
+                ws1.mergeCells('M13:O13');
+                ws1.getCell('M13').value = 'Lembaga:';
+                ws1.getCell('M13').font = { name: 'Times New Roman', size: 10, bold: true };
+                ws1.getCell('M13').alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+                applyRangeBorder(ws1, 13, 13, 13, 15);
+
+                ws1.mergeCells('M14:O14');
+                ws1.getCell('M14').value = agenda.organizer || '-';
+                ws1.getCell('M14').font = { name: 'Times New Roman', size: 10, bold: true };
+                ws1.getCell('M14').alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+                applyRangeBorder(ws1, 14, 13, 14, 15);
+
+                const headerFont = { name: 'Times New Roman', size: 11, bold: true };
+                const centerAlign = { vertical: 'middle', horizontal: 'center', wrapText: true };
+
+                ws1.mergeCells('B16:B17');
+                ws1.getCell('B16').value = 'No';
+
+                ws1.mergeCells('C16:F17');
+                ws1.getCell('C16').value = 'Nama';
+
+                ws1.mergeCells('G16:G17');
+                ws1.getCell('G16').value = 'Name Code';
+
+                ws1.mergeCells('H16:H17');
+                ws1.getCell('H16').value = 'Dept/Seksi';
+
+                ws1.mergeCells('I16:I17');
+                ws1.getCell('I16').value = 'Posisi';
+
+                ws1.mergeCells('J16:O16');
+                ws1.getCell('J16').value = 'Tanggal & Tanda Tangan';
+
+                ws1.mergeCells('J17:L17');
+                ws1.getCell('J17').value = 'Tanggal';
+
+                ws1.mergeCells('M17:O17');
+                ws1.getCell('M17').value = 'Tanda Tangan';
+
+                for (let r = 16; r <= 17; r++) {
+                    for (let c = 2; c <= 15; c++) {
+                        const cell = ws1.getCell(r, c);
+                        cell.font = headerFont;
+                        cell.alignment = centerAlign;
+                        cell.border = thinBorder;
+                        cell.fill = {
+                            type: 'pattern',
+                            pattern: 'solid',
+                            fgColor: { argb: 'FFF8FAFC' }
+                        };
+                    }
+                }
+
+                const totalRows = Math.max(37, list.length);
+                for (let i = 0; i < totalRows; i++) {
+                    const rowNum = 18 + i;
+                    const row = ws1.getRow(rowNum);
+                    row.height = 28;
+
+                    ws1.mergeCells(rowNum, 3, rowNum, 6);
+                    ws1.mergeCells(rowNum, 10, rowNum, 12);
+                    ws1.mergeCells(rowNum, 13, rowNum, 15);
+
+                    for (let c = 2; c <= 15; c++) {
+                        const cell = ws1.getCell(rowNum, c);
+                        cell.font = baseFont;
+                        cell.border = thinBorder;
+                        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                    }
+
+                    const attendee = list[i];
+                    if (attendee) {
+                        ws1.getCell(rowNum, 2).value = i + 1;
+                        ws1.getCell(rowNum, 3).value = attendee.name || '-';
+                        ws1.getCell(rowNum, 3).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+                        ws1.getCell(rowNum, 7).value = attendee.nameCode || attendee.institution || '-';
+                        ws1.getCell(rowNum, 8).value = attendee.department || '-';
+                        ws1.getCell(rowNum, 9).value = attendee.position || '-';
+
+                        const attDate = attendee.attendanceDate || (attendee.timestamp ? attendee.timestamp.split(',')[0] : '-');
+                        ws1.getCell(rowNum, 10).value = attDate;
+                        ws1.getCell(rowNum, 10).font = { name: 'Times New Roman', size: 9 };
+
+                        if (attendee.signature) {
+                            const sigPng = await dataUrlToPngBase64(attendee.signature, 200, 72);
+                            if (sigPng) {
+                                const sigImgId = workbook.addImage({
+                                    base64: sigPng,
+                                    extension: 'png'
+                                });
+                                ws1.addImage(sigImgId, {
+                                    tl: { col: 12.25, row: rowNum - 1 + 0.1 },
+                                    ext: { width: 88, height: 31 }
+                                });
+                            }
+                        }
+                    } else {
+                        ws1.getCell(rowNum, 2).value = i + 1;
+                    }
+                }
+
+                const ws2 = workbook.addWorksheet('Laporan Insiden');
+                ws2.getColumn(1).width = 4;
+                ws2.getColumn(2).width = 28;
+                ws2.getColumn(3).width = 65;
+
+                ws2.mergeCells('B2:C2');
+                ws2.getCell('B2').value = 'LAMPIRAN BUKTI LAPORAN KEJADIAN INSIDEN / MATERI SOSIALISASI';
+                ws2.getCell('B2').font = { name: 'Times New Roman', size: 13, bold: true };
+                ws2.getCell('B2').alignment = { vertical: 'middle', horizontal: 'left' };
+                ws2.getRow(2).height = 26;
+
+                const metaRows = [
+                    ['Kategori Pertemuan', agenda.category || '-'],
+                    ['Nama Pelatihan / Agenda', agenda.title || '-'],
+                    ['Tanggal & Jam', `${formatDateIndo(agenda.date)} (${timeStr})`],
+                    ['Tempat Pelaksanaan', agenda.location || '-'],
+                    ['Instruktur / Pimpinan', [agenda.instructor1, agenda.instructor2].filter(Boolean).join(' / ') || '-'],
+                    ['Lembaga / Penyelenggara', agenda.organizer || '-'],
+                    ['Ringkasan / Kronologi', agenda.description || '-'],
+                    ['File Lampiran Terunggah', agenda.reportAttachment ? agenda.reportAttachment.name : 'Tidak ada file lampiran']
+                ];
+
+                metaRows.forEach((pair, idx) => {
+                    const r = 4 + idx;
+                    ws2.getRow(r).height = idx === 6 ? 45 : 22;
+                    const cLabel = ws2.getCell(r, 2);
+                    const cVal = ws2.getCell(r, 3);
+                    cLabel.value = pair[0];
+                    cLabel.font = { name: 'Times New Roman', size: 11, bold: true };
+                    cLabel.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+                    cLabel.border = thinBorder;
+                    cLabel.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+                    cVal.value = pair[1];
+                    cVal.font = { name: 'Times New Roman', size: 11 };
+                    cVal.border = thinBorder;
+                    cVal.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+                });
+
+                if (agenda.reportAttachment && agenda.reportAttachment.type.startsWith('image/')) {
+                    ws2.getCell('B14').value = 'Visual Bukti Laporan Insiden:';
+                    ws2.getCell('B14').font = { name: 'Times New Roman', size: 11, bold: true };
+
+                    const reportPng = await dataUrlToPngBase64(agenda.reportAttachment.dataUrl, 760, 440);
+                    if (reportPng) {
+                        const repImgId = workbook.addImage({
+                            base64: reportPng,
+                            extension: 'png'
+                        });
+                        ws2.addImage(repImgId, {
+                            tl: { col: 1, row: 14.5 },
+                            ext: { width: 620, height: 360 }
+                        });
+                    }
+                }
+
+                const ws3 = workbook.addWorksheet('Dokumentasi Foto');
+                ws3.getColumn(1).width = 4;
+                ws3.getColumn(2).width = 8;
+                ws3.getColumn(3).width = 45;
+                ws3.getColumn(4).width = 48;
+
+                ws3.mergeCells('B2:D2');
+                ws3.getCell('B2').value = 'DOKUMENTASI BUKTI FOTO PELAKSANAAN MEETING / SOSIALISASI';
+                ws3.getCell('B2').font = { name: 'Times New Roman', size: 13, bold: true };
+                ws3.getRow(2).height = 26;
+
+                ws3.getCell('B4').value = 'No';
+                ws3.getCell('C4').value = 'Keterangan & Waktu Dokumentasi';
+                ws3.getCell('D4').value = 'Bukti Foto Kegiatan';
+                ws3.getRow(4).height = 24;
+                for (let c = 2; c <= 4; c++) {
+                    const hCell = ws3.getCell(4, c);
+                    hCell.font = { name: 'Times New Roman', size: 11, bold: true };
+                    hCell.alignment = { vertical: 'middle', horizontal: 'center' };
+                    hCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+                    hCell.border = thinBorder;
+                }
+
+                const photos = agenda.photos || [];
+                if (photos.length === 0) {
+                    ws3.mergeCells('B5:D5');
+                    ws3.getCell('B5').value = 'Belum ada bukti foto dokumentasi yang diunggah pada agenda ini.';
+                    ws3.getCell('B5').font = { name: 'Times New Roman', size: 11, italic: true };
+                    ws3.getCell('B5').alignment = { vertical: 'middle', horizontal: 'center' };
+                    ws3.getCell('B5').border = thinBorder;
+                    ws3.getRow(5).height = 30;
+                } else {
+                    for (let pIdx = 0; pIdx < photos.length; pIdx++) {
+                        const photo = photos[pIdx];
+                        const pRowNum = 5 + pIdx;
+                        ws3.getRow(pRowNum).height = 165;
+
+                        const cNo = ws3.getCell(pRowNum, 2);
+                        cNo.value = pIdx + 1;
+                        cNo.font = baseFont;
+                        cNo.alignment = { vertical: 'middle', horizontal: 'center' };
+                        cNo.border = thinBorder;
+
+                        const cCap = ws3.getCell(pRowNum, 3);
+                        cCap.value = `${photo.caption}\n(Diunggah: ${photo.uploadedAt || '-'})`;
+                        cCap.font = baseFont;
+                        cCap.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+                        cCap.border = thinBorder;
+
+                        const cImg = ws3.getCell(pRowNum, 4);
+                        cImg.border = thinBorder;
+
+                        const photoPng = await dataUrlToPngBase64(photo.dataUrl, 480, 300);
+                        if (photoPng) {
+                            const pImgId = workbook.addImage({
+                                base64: photoPng,
+                                extension: 'png'
+                            });
+                            ws3.addImage(pImgId, {
+                                tl: { col: 3.15, row: pRowNum - 1 + 0.12 },
+                                ext: { width: 310, height: 195 }
+                            });
+                        }
+                    }
+                }
+
+                const buffer = await workbook.xlsx.writeBuffer();
+                const blob = new Blob([buffer], {
+                    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                });
+                const safeFilename = (agenda.title || 'Meeting').replace(/[^a-z0-9]/gi, '_').substring(0, 40);
+                saveAs(blob, `Daftar_Hadir_${safeFilename}.xlsx`);
+                showToast('File Excel (.xlsx) sesuai template resmi berhasil diunduh!', 'success');
+
+            } catch (err) {
+                console.error('Export Excel Error:', err);
+                showToast('Terjadi kesalahan saat membuat file Excel.', 'error');
+            } finally {
+                btnExport.disabled = false;
+                btnExport.innerHTML = origHtml;
+            }
+        }
+
+        // --- 7. PARTICIPANT FORM & DIGITAL SIGNATURE PAD ---
+        let canvas, ctx, isDrawing = false, hasSigned = false;
+
+        function initSignaturePad() {
+            canvas = document.getElementById('signature-pad');
+            ctx = canvas.getContext('2d');
+
+            function getCoords(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            }
+
+            function startDraw(e) {
+                isDrawing = true;
+                hasSigned = true;
+                document.getElementById('signature-placeholder').classList.add('hidden');
+                const pos = getCoords(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+            }
+
+            function draw(e) {
+                if (!isDrawing) return;
+                if (e.cancelable) e.preventDefault();
+                const pos = getCoords(e);
+                ctx.lineWidth = 2.5;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            }
+
+            function endDraw() {
+                isDrawing = false;
+                ctx.closePath();
+            }
+
+            canvas.addEventListener('mousedown', startDraw);
+            canvas.addEventListener('mousemove', draw);
+            window.addEventListener('mouseup', endDraw);
+
+            canvas.addEventListener('touchstart', startDraw, { passive: false });
+            canvas.addEventListener('touchmove', draw, { passive: false });
+            canvas.addEventListener('touchend', endDraw);
+        }
+
+        function resizeSignatureCanvas() {
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const ratio = Math.max(window.devicePixelRatio || 1, 1);
+            canvas.width = rect.width * ratio;
+            canvas.height = 192 * ratio;
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = '192px';
+            ctx.scale(ratio, ratio);
+            hasSigned = false;
+            document.getElementById('signature-placeholder').classList.remove('hidden');
+        }
+
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('view-participant').classList.contains('hidden')) {
+                resizeSignatureCanvas();
+            }
+        });
+
+        function clearSignature() {
+            if (!canvas || !ctx) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            hasSigned = false;
+            document.getElementById('signature-placeholder').classList.remove('hidden');
+        }
+
+        function openParticipantForm(agendaId) {
+            const agenda = window.appState.agendas.find(a => a.id === agendaId);
+            if (!agenda) {
+                showToast('Agenda tidak ditemukan atau sudah dihapus.', 'error');
+                switchView('admin');
+                return;
+            }
+
+            const timeStr = agenda.time || (agenda.timeEnd ? `${agenda.timeStart} - ${agenda.timeEnd} WIB` : '-');
+            document.getElementById('form-agenda-id').value = agenda.id;
+            document.getElementById('form-agenda-category').textContent = agenda.category || 'Pelatihan / Rapat Rutin';
+            document.getElementById('form-agenda-title').textContent = agenda.title;
+            document.getElementById('form-agenda-desc').textContent = agenda.description || '';
+            document.getElementById('form-agenda-datetime').textContent = `${formatDateIndo(agenda.date)} • ${timeStr}`;
+            document.getElementById('form-agenda-location').textContent = agenda.location;
+
+            const now = new Date();
+            document.getElementById('live-participant-date').textContent = now.toLocaleDateString('id-ID', {
+                day: '2-digit', month: '2-digit', year: 'numeric'
+            });
+
+            const matBanner = document.getElementById('participant-material-banner');
+            if (agenda.reportAttachment && agenda.shareReportToParticipant) {
+                document.getElementById('participant-material-name').textContent = agenda.reportAttachment.name;
+                matBanner.classList.remove('hidden');
+            } else {
+                matBanner.classList.add('hidden');
+            }
+
+            resetParticipantForm();
+            switchView('participant');
+        }
+
+        function previewParticipantMaterial() {
+            const agendaId = document.getElementById('form-agenda-id').value;
+            const agenda = window.appState.agendas.find(a => a.id === agendaId);
+            if (agenda && agenda.reportAttachment) {
+                openFilePreviewModal(agenda.reportAttachment.name, agenda.reportAttachment.type, 'participant');
+            }
+        }
+
+        function resetParticipantForm() {
+            document.getElementById('attendance-form').reset();
+            document.getElementById('attendance-form').classList.remove('hidden');
+            document.getElementById('participant-success-state').classList.add('hidden');
+            setTimeout(() => {
+                resizeSignatureCanvas();
+                clearSignature();
+            }, 60);
+        }
+
+        function openCurrentDetailFromParticipant() {
+            const agendaId = document.getElementById('form-agenda-id').value;
+            if (agendaId) {
+                openAttendanceDetail(agendaId);
+            } else {
+                switchView('admin');
+            }
+        }
+
+        async function handleParticipantSubmit(e) {
+            e.preventDefault();
+
+            if (!hasSigned) {
+                showToast('Harap bubuhkan tanda tangan digital Anda terlebih dahulu!', 'error');
+                return;
+            }
+
+            const now = new Date();
+            const dateOnlyStr = now.toLocaleDateString('id-ID', {
+                day: '2-digit', month: '2-digit', year: 'numeric'
+            });
+            const timestampStr = dateOnlyStr + ', ' + now.toLocaleTimeString('id-ID', {
+                hour: '2-digit', minute: '2-digit'
+            }) + ' WIB';
+
+            const attendeeData = {
+                id: 'att-' + Date.now(),
+                agendaId: document.getElementById('form-agenda-id').value,
+                name: document.getElementById('input-name').value.trim(),
+                nameCode: document.getElementById('input-namecode').value.trim(),
+                department: document.getElementById('input-department').value.trim(),
+                position: document.getElementById('input-position').value.trim(),
+                attendanceDate: dateOnlyStr,
+                signature: canvas.toDataURL('image/png'),
+                timestamp: timestampStr
+            };
+
+            await window.saveAttendeeData(attendeeData);
+
+            document.getElementById('attendance-form').classList.add('hidden');
+            document.getElementById('participant-success-state').classList.remove('hidden');
+            showToast('Kehadiran berhasil dicatat!', 'success');
+        }
+
+        // --- 8. UTILITIES ---
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        function formatDateIndo(dateStr) {
+            if (!dateStr) return '-';
+            const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+            return new Date(dateStr + 'T00:00:00').toLocaleDateString('id-ID', options);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag]));
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            toast.className = `${styles[type]} px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium pointer-events-auto transition-all duration-300 transform translate-y-0 opacity-100`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        initSignaturePad();
+        initAppData();
+
+        Object.assign(window, {
+            switchView,
+            setFilterCategory,
+            openCreateAgendaModal,
+            toggleReportUploadBox,
+            handleCreateFileSelect,
+            handleCreateAgenda,
+            confirmDeleteAgenda,
+            openQRModal,
+            openShareLinkInNewTab,
+            printQRCode,
+            downloadQRCode,
+            copyShareLink,
+            openAttendanceDetail,
+            handleDetailReportUpload,
+            removeDetailReportFile,
+            toggleShareReportSetting,
+            openAddPhotoModal,
+            previewNewMeetingPhoto,
+            handleAddMeetingPhoto,
+            deleteMeetingPhoto,
+            openFilePreviewModal,
+            exportToExcelTemplate,
+            clearSignature,
+            openParticipantForm,
+            previewParticipantMaterial,
+            resetParticipantForm,
+            openCurrentDetailFromParticipant,
+            handleParticipantSubmit,
+            closeModal
+        });
+    </script>
+</body>
+</html>
